@@ -287,6 +287,7 @@ export class PDFSearchController {
 			query: state.query,
 			caseSensitive: state.caseSensitive,
 			entireWord: state.entireWord,
+			useRegex: state.useRegex,
 			highlightAll: state.highlightAll,
 		});
 	}
@@ -298,6 +299,7 @@ export class PDFSearchController {
 			phraseSearch: true,
 			caseSensitive: this._state.caseSensitive,
 			entireWord: this._state.entireWord,
+			useRegex: this._state.useRegex,
 			highlightAll: this._state.highlightAll,
 			findPrevious: false,
 			_readerGeneration: session.generation,
