@@ -194,6 +194,19 @@ test('PDF erasure uses history and immediate saving only when the embedder suppo
 	unsupported.pdfView.options.onDeleteAnnotations(['INK']);
 });
 
+test('immediate saving keeps debouncing disabled when the embedder disabled it', () => {
+	let { annotationManager, view } = createMobileView({ skipAnnotationSavingDebounce: true });
+	assert.equal(annotationManager.options.skipSavingDebounce, true);
+	// FakeAnnotationManager doesn't read options, so set what AnnotationManager would
+	annotationManager._skipAnnotationSavingDebounce = true;
+	annotationManager.updateAnnotations = () => {};
+	annotationManager.deleteAnnotations = () => 1;
+	view.updateAnnotations([{ id: 'A', color: '#ff0000' }]);
+	assert.equal(annotationManager._skipAnnotationSavingDebounce, true);
+	view.deleteAnnotations(['A']);
+	assert.equal(annotationManager._skipAnnotationSavingDebounce, true);
+});
+
 test('mobile Undo and Redo deliver saves before returning', async (t) => {
 	t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
 	let saves = [];
