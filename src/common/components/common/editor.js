@@ -133,6 +133,7 @@ function walkUnformat(parent) {
 }
 
 function clean(parent, enableRichText) {
+	let doc = parent.ownerDocument;
 	let map = {
 		strong: 'b'
 	};
@@ -143,7 +144,7 @@ function clean(parent, enableRichText) {
 			for (let el in map) {
 				if (child.nodeName.toLowerCase() === el) {
 					let children = child.childNodes;
-					let aa = document.createElement(map[el]);
+					let aa = doc.createElement(map[el]);
 					aa.append(...children);
 
 					child.replaceWith(aa);
@@ -175,11 +176,43 @@ function clean(parent, enableRichText) {
 			// Keep the text
 		}
 		else {
+			// Comments, processing instructions, etc. Continue with the next sibling, so the
+			// rest of the siblings are still cleaned
+			let next = child.nextSibling;
 			parent.removeChild(child);
+			child = next;
+			continue;
 		}
 		clean(child, enableRichText);
 		child = child.nextSibling;
 	}
+}
+
+function sanitizeHTML(html, enableRichText) {
+	let doc = new DOMParser().parseFromString(html, 'text/html');
+	// Fully remove tags whose text content shouldn't end up in the body
+	for (let node of doc.body.querySelectorAll('script, style, template, noscript, title')) {
+		node.remove();
+	}
+	clean(doc.body, enableRichText);
+	return doc.body.innerHTML;
+}
+
+function getCollapsedRangeFromPoint(doc, x, y) {
+	if (doc.caretPositionFromPoint) {
+		let position = doc.caretPositionFromPoint(x, y);
+		if (!position) {
+			return null;
+		}
+		let range = doc.createRange();
+		range.setStart(position.offsetNode, position.offset);
+		range.collapse(true);
+		return range;
+	}
+	if (doc.caretRangeFromPoint) {
+		return doc.caretRangeFromPoint(x, y);
+	}
+	return null;
 }
 
 var actions = [
@@ -316,6 +349,7 @@ let Content = React.forwardRef((props, ref) => {
 	let lastValueRef = useRef();
 	let innerRef = useRef();
 	let rendererRef = useRef();
+	let internalDragRef = useRef(false);
 
 	useEffect(() => {
 		if (lastValueRef.current !== props.text) {
@@ -355,6 +389,48 @@ let Content = React.forwardRef((props, ref) => {
 		props.onChange(text);
 	}
 
+	function handleDragStart() {
+		internalDragRef.current = true;
+	}
+
+	function handleDragEnd() {
+		internalDragRef.current = false;
+	}
+
+	function handleDrop(event) {
+		// Content dragged within the editor is already clean, so let the browser move it
+		if (props.readOnly || internalDragRef.current) {
+			return;
+		}
+		event.preventDefault();
+		let { dataTransfer } = event;
+		let html = dataTransfer.types.includes('text/html') && dataTransfer.getData('text/html');
+		let text = dataTransfer.getData('text/plain');
+
+		let root = innerRef.current;
+		root.focus();
+		let range = getCollapsedRangeFromPoint(root.ownerDocument, event.clientX, event.clientY);
+		if (!range || !root.contains(range.startContainer)) {
+			range = root.ownerDocument.createRange();
+			range.selectNodeContents(root);
+			range.collapse(false);
+		}
+		let selection = root.ownerDocument.defaultView.getSelection();
+		selection.removeAllRanges();
+		selection.addRange(range);
+
+		// Both commands trigger an input event, which runs handleInput()
+		if (html) {
+			let sanitized = sanitizeHTML(html, props.enableRichText);
+			if (sanitized) {
+				root.ownerDocument.execCommand('insertHTML', false, sanitized);
+			}
+		}
+		else if (text) {
+			root.ownerDocument.execCommand('insertText', false, text);
+		}
+	}
+
 	return (
 		<Fragment>
 			<div
@@ -368,6 +444,9 @@ let Content = React.forwardRef((props, ref) => {
 				data-tabstop={!props.readOnly ? 1 : undefined}
 				tabIndex={!props.readOnly ? -1 : undefined}
 				onInput={handleInput}
+				onDragStart={handleDragStart}
+				onDragEnd={handleDragEnd}
+				onDrop={handleDrop}
 				role="textbox"
 				aria-label={props.ariaLabel}
 				aria-readonly={props.readOnly}
