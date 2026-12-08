@@ -35,7 +35,7 @@ import injectCSS from './stylesheets/inject.scss';
 import darkReaderJS from '!!raw-loader!darkreader/darkreader';
 import { DynamicThemeFix } from "darkreader";
 import { isPageRectVisible } from "../common/lib/rect";
-import { debounceUntilScrollFinishes, isSafari } from "../../common/lib/utilities";
+import { debounceUntilScrollFinishes } from "../../common/lib/utilities";
 import { scrollIntoView } from "../common/lib/scroll-into-view";
 import { SORT_INDEX_LENGTH, SORT_INDEX_LENGTH_OLD } from "./defines";
 import { detectLang, sampleMiddle } from '../../common/lib/detect-lang';
@@ -715,8 +715,7 @@ class SnapshotView extends DOMView<SnapshotViewState, SnapshotViewData> {
 			let scaleString = scale.toFixed(3);
 			if (CSS.supports('scale', scaleString)) {
 				this._iframeDocument.documentElement.style.setProperty('--scale', scaleString);
-				if (isSafari) {
-					// Scaling doesn't affect getClientRects() in Safari
+				if (this._isZoomExcludedFromClientRects) {
 					this._iframeCoordScaleFactor = scale;
 				}
 			}

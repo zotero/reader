@@ -65,8 +65,11 @@ import {
 	expandRect,
 	getBoundingRect,
 	isErrorRect,
+	getScrollCoords,
 	isPageRectVisible,
+	isZoomExcludedFromClientRects,
 	pageRectToClientRect,
+	setClientRectScale,
 	rectContainsPoint,
 	rectsIntersect
 } from "./lib/rect";
@@ -175,7 +178,27 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	protected _readAloudJumpButtonBlock: Element | null = null;
 
-	protected _iframeCoordScaleFactor = 1;
+	private _iframeCoordScaleFactorValue = 1;
+
+	/**
+	 * Whether CSS zoom is excluded from client rects in the iframe (older WebKit),
+	 * in which case views that zoom with CSS need to compensate by setting
+	 * _iframeCoordScaleFactor
+	 */
+	protected _isZoomExcludedFromClientRects = false;
+
+	/**
+	 * Factor by which client rects in the iframe are smaller than their
+	 * rendered size
+	 */
+	protected get _iframeCoordScaleFactor() {
+		return this._iframeCoordScaleFactorValue;
+	}
+
+	protected set _iframeCoordScaleFactor(scale: number) {
+		this._iframeCoordScaleFactorValue = scale;
+		setClientRectScale(this._iframeWindow, scale);
+	}
 
 	protected _previewAnnotation: NewAnnotation<WADMAnnotation> | null = null;
 
@@ -431,6 +454,8 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 		this._iframeDocument.documentElement.classList.toggle('is-firefox', isFirefox);
 		this._iframeDocument.documentElement.classList.toggle('is-safari', isSafari);
+		this._isZoomExcludedFromClientRects = isZoomExcludedFromClientRects(this._iframeDocument);
+		this._iframeDocument.documentElement.classList.toggle('zoom-excluded-from-client-rects', this._isZoomExcludedFromClientRects);
 
 		// Pass options to setters that were delayed until iframe initialization
 		this.setAnnotations(this._options.annotations);
@@ -2056,12 +2081,11 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		this._readAloudJumpButtonBlock = block;
 
 		let blockRect = block.getBoundingClientRect();
-		let scrollX = this._iframeWindow.scrollX;
-		let scrollY = this._iframeWindow.scrollY;
+		let { scrollX, scrollY } = getScrollCoords(this._iframeWindow);
 
 		let rtl = isRTL(block);
 		let width = rtl
-			? this._iframeDocument.documentElement.scrollWidth - blockRect.right - scrollX
+			? this._iframeDocument.documentElement.scrollWidth / this._iframeCoordScaleFactor - blockRect.right - scrollX
 			: blockRect.left + scrollX;
 		this._readAloudJumpButton.show({
 			marginWidth: `${width}px`,
