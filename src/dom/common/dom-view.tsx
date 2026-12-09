@@ -81,7 +81,7 @@ const PEN_ACTIVE_TIMEOUT = 5 * 60 * 1000;
 abstract class DOMView<State extends DOMViewState, Data> {
 	readonly MIN_SCALE = 0.6;
 
-	readonly MAX_SCALE = 1.8;
+	readonly MAX_SCALE = 4;
 
 	initializedPromise: Promise<void>;
 
@@ -2231,7 +2231,8 @@ abstract class DOMView<State extends DOMViewState, Data> {
 			event.preventDefault();
 
 			let pinchDistance = Math.hypot(event.touches[0].pageX - event.touches[1].pageX, event.touches[0].pageY - event.touches[1].pageY);
-			this.zoomBy((pinchDistance / this._lastPinchDistance - 1) / 10);
+			// Proportional to the current scale, so a pinch feels the same across the whole range
+			this.zoomBy(this.scale * (pinchDistance / this._lastPinchDistance - 1) / 10);
 			this._lastPinchDistance = pinchDistance;
 		}
 	}
