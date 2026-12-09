@@ -23,6 +23,8 @@ export class RemoteReadAloudProvider implements ReadAloudProvider {
 
 	devMode = false;
 
+	resumePremium = false;
+
 	constructor(remote: RemoteInterface) {
 		this.remote = remote;
 	}
@@ -34,6 +36,7 @@ export class RemoteReadAloudProvider implements ReadAloudProvider {
 			standardCreditsRemaining,
 			premiumCreditsRemaining,
 			devMode,
+			resumePremium,
 		} = await this.remote.getVoices();
 		if (error || !voices) {
 			throw new RemoteVoicesError(error || 'unknown');
@@ -45,8 +48,22 @@ export class RemoteReadAloudProvider implements ReadAloudProvider {
 			this.premiumCreditsRemaining = premiumCreditsRemaining;
 		}
 		this.devMode = devMode;
+		this.resumePremium = resumePremium;
 		return parseVoicesResponse(voices)
 			.map(voice => new RemoteReadAloudVoice(this, voice));
+	}
+
+	async refreshCreditsRemaining(): Promise<void> {
+		let { standardCreditsRemaining, premiumCreditsRemaining, resumePremium } = await this.remote.getCreditsRemaining();
+		if (standardCreditsRemaining !== null) {
+			this.standardCreditsRemaining = standardCreditsRemaining;
+		}
+		if (premiumCreditsRemaining !== null) {
+			this.premiumCreditsRemaining = premiumCreditsRemaining;
+		}
+		if (resumePremium !== undefined) {
+			this.resumePremium = resumePremium;
+		}
 	}
 }
 

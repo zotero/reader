@@ -41,9 +41,11 @@ export type RemoteInterface = {
 		error?: ErrorState;
 		voices?: VoicesResponse;
 		devMode: boolean;
+		resumePremium: boolean;
 	} & TierCredits>;
 
-	getCreditsRemaining(): Promise<TierCredits>;
+	// resumePremium is absent if the request failed
+	getCreditsRemaining(): Promise<TierCredits & { resumePremium?: boolean }>;
 
 	getAudio(segment: ReadAloudSegment | 'sample', voice: RemoteVoiceConfig): Promise<{
 		audio: Blob | null;
@@ -53,4 +55,9 @@ export type RemoteInterface = {
 	}>;
 
 	resetCredits(): Promise<TierCredits>;
+
+	// Whether the user switched away from Premium after running out of Premium time
+	getSwitchedFromPremium(): boolean;
+
+	setSwitchedFromPremium(value: boolean): void;
 };

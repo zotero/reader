@@ -9,6 +9,8 @@ import { getBaseLanguage, getFallbackLanguage, getPreferredRegion, resolveLangua
 
 const URGENT_THRESHOLD_MINUTES = 3;
 
+export type PremiumResumeNotice = 'switched' | 'available';
+
 type PersistedVoiceData = {
 	voice?: string;
 	region?: string;
@@ -86,6 +88,10 @@ export class ReadAloudManager {
 	private _persistedVoices: PersistedVoiceData = {};
 
 	private _pendingSetVoice = false;
+
+	private _remoteProvider: RemoteReadAloudProvider | null = null;
+
+	private _premiumResumeNotice: PremiumResumeNotice | null = null;
 
 	// Periodic server refresh for credit balance
 	private _creditRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -186,6 +192,10 @@ export class ReadAloudManager {
 		return this._devMode;
 	}
 
+	get premiumResumeNotice(): PremiumResumeNotice | null {
+		return this._premiumResumeNotice;
+	}
+
 	get voices(): ReadAloudVoice[] {
 		return this._allVoices.filter(
 			v => this._selectedTier === null || v.tier === this._selectedTier
@@ -241,8 +251,10 @@ export class ReadAloudManager {
 		]);
 		this._allVoices = [...remoteVoices, ...browserVoices];
 		this._devMode = remoteProvider?.devMode ?? false;
+		this._remoteProvider = remoteProvider;
 
 		this._resolveVoice();
+		this._checkPremiumResume();
 		this._stateChanged();
 	}
 
@@ -275,6 +287,14 @@ export class ReadAloudManager {
 	}
 
 	selectTier(tier: Tier): void {
+		let remote = this._options.remoteInterface;
+		if (tier === 'premium') {
+			remote?.setSwitchedFromPremium(false);
+			this._premiumResumeNotice = null;
+		}
+		else if (this._selectedTier === 'premium' && this.isQuotaExceeded) {
+			remote?.setSwitchedFromPremium(true);
+		}
 		this._selectedTier = tier;
 		// Preserve the current region so the fallback logic tries to
 		// match it in the new tier
@@ -293,7 +313,40 @@ export class ReadAloudManager {
 		this._voiceID = null;
 		this._selectedTier = null;
 		this._resolveVoice();
+		this._checkPremiumResume();
 		this._stateChanged();
+	}
+
+	dismissPremiumResumeNotice(): void {
+		// Don't show the message again
+		this._options.remoteInterface?.setSwitchedFromPremium(false);
+		this._premiumResumeNotice = null;
+		this._stateChanged();
+	}
+
+	/**
+	 * If the user switched away from Premium after running out of Premium time
+	 * and now has Premium time again, switch back, or offer to switch, depending
+	 * on instructions from the server.
+	 *
+	 * Waits for a language so the switch can resolve a voice.
+	 */
+	private _checkPremiumResume(): void {
+		let provider = this._remoteProvider;
+		if (!this._lang
+				|| !provider
+				|| !this._options.remoteInterface?.getSwitchedFromPremium()
+				|| (provider.premiumCreditsRemaining ?? 0) <= 0
+				|| this._selectedTier === 'premium') {
+			return;
+		}
+		if (provider.resumePremium) {
+			this.selectTier('premium');
+			this._premiumResumeNotice = 'switched';
+		}
+		else {
+			this._premiumResumeNotice = 'available';
+		}
 	}
 
 	setSpeed(speed: number, persist = false): void {
@@ -575,10 +628,21 @@ export class ReadAloudManager {
 	}
 
 	async refreshCreditsRemaining(): Promise<void> {
-		if (this._controller) {
-			await this._controller.refreshCreditsRemaining();
-			this._stateChanged();
+		if (!this._controller) {
+			return;
 		}
+		// Local controllers don't fetch credits, so check for Premium time ourselves
+		// while waiting to switch back
+		if (this._voice?.tier === 'local') {
+			if (this._remoteProvider && this._options.remoteInterface?.getSwitchedFromPremium()) {
+				await this._remoteProvider.refreshCreditsRemaining();
+			}
+		}
+		else {
+			await this._controller.refreshCreditsRemaining();
+		}
+		this._checkPremiumResume();
+		this._stateChanged();
 	}
 
 	async resetCredits(): Promise<void> {
@@ -695,6 +759,7 @@ export class ReadAloudManager {
 		this._activeSegment = null;
 		this._lastSkipGranularity = null;
 		this._error = null;
+		this._premiumResumeNotice = null;
 		this._destroyController();
 		this._stateChanged();
 	}

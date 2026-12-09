@@ -401,13 +401,7 @@ export class RemoteReadAloudController extends RemoteReadAloudControllerBase {
 	private _speakInternalWithSkipDebounce = debounce(() => this._speakInternal(), SKIP_DEBOUNCE_DELAY);
 
 	override async refreshCreditsRemaining() {
-		let { standardCreditsRemaining, premiumCreditsRemaining } = await this.voice.provider.remote.getCreditsRemaining();
-		if (standardCreditsRemaining !== null) {
-			this.voice.provider.standardCreditsRemaining = standardCreditsRemaining;
-		}
-		if (premiumCreditsRemaining !== null) {
-			this.voice.provider.premiumCreditsRemaining = premiumCreditsRemaining;
-		}
+		await this.voice.provider.refreshCreditsRemaining();
 	}
 
 	override async resetCredits() {

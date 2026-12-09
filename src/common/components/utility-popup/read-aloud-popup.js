@@ -12,6 +12,7 @@ import IconSkipAhead from '../../../../res/icons/20/skip-ahead.svg';
 import IconAnnotate from '../../../../res/icons/20/read-aloud-annotate.svg';
 import IconLoading from '../../../../res/icons/16/loading.svg';
 import IconClock from '../../../../res/icons/12/clock.svg';
+import IconDismiss from '../../../../res/icons/16/x-8.svg';
 import { Localized, useLocalization } from '@fluent/react';
 import CustomSelect from '../common/custom-select';
 import LanguageRegionSelect from '../../read-aloud/components/language-region-select';
@@ -48,6 +49,7 @@ function ReadAloudPopup(props) {
 	let isQuotaLow = manager.isQuotaLow;
 	let hasStandardMinutesRemaining = manager.hasStandardMinutesRemaining;
 	let devMode = manager.devMode;
+	let premiumResumeNotice = manager.premiumResumeNotice;
 
 	useEffect(() => {
 		let showBufferingSpinner = !segments || buffering;
@@ -186,6 +188,13 @@ function ReadAloudPopup(props) {
 					onResetCredits={handleResetCredits}
 				/>
 			</>}
+			{premiumResumeNotice && (
+				<PremiumResumeNotice
+					notice={premiumResumeNotice}
+					onSwitchBack={() => manager.selectTier('premium')}
+					onDismiss={() => manager.dismissPremiumResumeNotice()}
+				/>
+			)}
 			{error !== null && error !== 'quota-exceeded' && (
 				<ErrorMessage
 					error={error}
@@ -462,6 +471,34 @@ function RemainingTime(props) {
 					)}
 				</div>
 			}
+		</div>
+	);
+}
+
+function PremiumResumeNotice(props) {
+	const { l10n } = useLocalization();
+
+	let { notice, onSwitchBack, onDismiss } = props;
+
+	return (
+		<div className="row premium-resume" role="status">
+			<div className="message">
+				{l10n.getString(notice === 'switched'
+					? 'reader-read-aloud-premium-resumed'
+					: 'reader-read-aloud-premium-available')}
+			</div>
+			{notice === 'available' && (
+				<button className="switch-back" onClick={onSwitchBack}>
+					{l10n.getString('reader-read-aloud-premium-switch-back')}
+				</button>
+			)}
+			<button
+				className="toolbar-button dismiss"
+				tabIndex="-1"
+				title={l10n.getString('reader-read-aloud-premium-dismiss')}
+				aria-label={l10n.getString('reader-read-aloud-premium-dismiss')}
+				onClick={onDismiss}
+			><IconDismiss/></button>
 		</div>
 	);
 }

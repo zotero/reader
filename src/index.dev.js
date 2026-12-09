@@ -229,12 +229,22 @@ async function createReader() {
 					? parseInt(response.headers.get('Zotero-TTS-Premium-Credits-Remaining'))
 					: null;
 				let devMode = response.headers.get('Zotero-TTS-Dev') === '1';
+				let resumePremium = response.headers.get('Zotero-TTS-Resume-Premium') === '1';
 				return {
 					voices: await response.json(),
 					standardCreditsRemaining,
 					premiumCreditsRemaining,
 					devMode,
+					resumePremium,
 				};
+			},
+
+			getSwitchedFromPremium() {
+				return localStorage.getItem('readAloudSwitchedFromPremium') === 'true';
+			},
+
+			setSwitchedFromPremium(value) {
+				localStorage.setItem('readAloudSwitchedFromPremium', String(value));
 			},
 
 			async resetCredits() {
@@ -287,6 +297,7 @@ async function createReader() {
 				return {
 					standardCreditsRemaining: json.standardCreditsRemaining ?? null,
 					premiumCreditsRemaining: json.premiumCreditsRemaining ?? null,
+					resumePremium: !!json.resumePremium,
 				};
 			},
 

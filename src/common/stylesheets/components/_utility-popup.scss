@@ -101,6 +101,30 @@
 			font-size: 11px;
 			justify-content: center;
 		}
+
+		&.premium-resume {
+			align-items: center;
+			gap: 6px;
+			padding-inline-start: 6px;
+			font-size: 11px;
+			line-height: 1.33;
+
+			.message {
+				flex: 1;
+			}
+
+			.switch-back {
+				@include link-button;
+				flex-shrink: 0;
+			}
+
+			.dismiss {
+				flex-shrink: 0;
+				width: 20px;
+				height: 20px;
+				border-radius: 4px;
+			}
+		}
 	}
 
 	&.expanded > .row.buttons {
