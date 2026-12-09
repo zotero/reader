@@ -43,11 +43,14 @@ export class PDFSearchSession {
 
 		let signature = getSignature(state);
 		if (!this._current || signature !== this._current.signature) {
+			// The SDT search index doesn't support regular expressions, so regex
+			// searches always use the PDF backend
+			let useSDT = this._eligibleSDT && !state.useRegex;
 			let session = {
 				generation: ++this._generation,
 				signature,
-				backend: this._eligibleSDT ? 'sdt' : 'pdf',
-				sdt: this._eligibleSDT,
+				backend: useSDT ? 'sdt' : 'pdf',
+				sdt: useSDT ? this._eligibleSDT : null,
 			};
 			this._current = session;
 			return { type: 'start', session };
@@ -70,5 +73,6 @@ function getSignature(state) {
 		state.query,
 		!!state.caseSensitive,
 		!!state.entireWord,
+		!!state.useRegex,
 	]);
 }
