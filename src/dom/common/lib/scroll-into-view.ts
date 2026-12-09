@@ -139,7 +139,7 @@ function determineScrollIntoViewPosition(
 function clampBlockScrollPosition(y: number, scrollingBox: ScrollingBox): number {
 	let element = isElement(scrollingBox)
 		? scrollingBox
-		: scrollingBox.document.scrollingElement ?? scrollingBox.document.documentElement;
+		: scrollingBox.document.documentElement;
 	let maxY = Math.max(element.scrollHeight - element.clientHeight, 0);
 	return Math.min(Math.max(y, 0), maxY);
 }
