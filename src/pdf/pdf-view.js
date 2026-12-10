@@ -203,6 +203,7 @@ class PDFView {
 		this._readAloudSentenceHighlightedPosition = null;
 		this._pointerDownTap = null;
 		this._pendingBackdropTap = null;
+		this._lastTouchTap = null;
 		this._suppressCompatibilityMouseUntil = 0;
 		this._nativeTextSelection = null;
 
@@ -1914,6 +1915,45 @@ class PDFView {
 		}
 	}
 
+	// Selects the word under the touch at the given position. Nothing is selected if the
+	// position is over the existing selection or an annotation, or if the touch has already
+	// started some other action. Returns whether a selection was created.
+	_startTouchWordSelection(position) {
+		if (this._mobile
+				|| !position
+				|| this._tool.type !== 'pointer'
+				|| this._pointerDownTap?.pointerType !== 'touch'
+				|| this.action?.type !== 'none'
+				|| this._selectionRanges.some(x => !x.collapsed && intersectAnnotationWithPoint(x.position, position))
+				|| this.getSelectableAnnotations(position)?.length) {
+			return false;
+		}
+		let selectionRanges = getWordSelectionRanges(this._pdfPages, position, position);
+		if (!selectionRanges.length || selectionRanges[0].collapsed) {
+			return false;
+		}
+		this.action = { type: 'selectText', mode: 'words', triggered: true };
+		this.pointerDownPosition = position;
+		this._selectionRanges = selectionRanges;
+		// Hide the selection popup while the finger is down. It's shown again once the finger
+		// is lifted.
+		this._onSetSelectionPopup();
+		this._autoScroll.enable();
+		this._render();
+		return true;
+	}
+
+	// Whether this pointerdown is the second tap of a double-tap
+	_isTouchDoubleTap(event) {
+		return !this._mobile
+			&& event.pointerType === 'touch'
+			&& isDoubleTap(this._lastTouchTap, {
+				x: event.clientX,
+				y: event.clientY,
+				time: Date.now(),
+			});
+	}
+
 	_isDoubleTapCandidate(event) {
 		return this._options.platform === 'android'
 			&& event.pointerType === 'touch'
@@ -3379,6 +3419,13 @@ class PDFView {
 		}
 		let page = this.getPageByIndex(position.pageIndex);
 		let { action, selectAnnotations } = this.getActionAtPosition(position, event);
+		let touchDoubleTap = action.type === 'none'
+			&& this._tool.type === 'pointer'
+			&& this._isTouchDoubleTap(event);
+		this._lastTouchTap = null;
+		if (touchDoubleTap) {
+			action = { type: 'selectText' };
+		}
 
 		// if (action.type === 'overlay') {
 		// 	// TODO: Only link overlay should block text selection, while citation and reference shouldn't
@@ -3504,7 +3551,11 @@ class PDFView {
 		}
 
 		if (action.type === 'selectText') {
-			if (event.detail === 1 || !event.detail) {
+			if (touchDoubleTap) {
+				this._selectionRanges = getWordSelectionRanges(this._pdfPages, position, position);
+				this.action.mode = 'words';
+			}
+			else if (event.detail === 1 || !event.detail) {
 				if (shift && this._selectionRanges.length) {
 					this._selectionRanges = getModifiedSelectionRanges(this._pdfPages, this._selectionRanges, position);
 				}
@@ -4059,6 +4110,11 @@ class PDFView {
 
 	_handlePointerUp(event) {
 		let doubleTap = !!this._pointerDownTap?.doubleTap;
+		// Remember finger taps that didn't start any other action, since they can be the first
+		// half of a double-tap
+		let touchTap = event.pointerType === 'touch'
+			&& this._pointerDownTap?.pointerType === 'touch'
+			&& this.action?.type === 'none';
 		this._nativeTextSelection?.handlePointerUp();
 		if (this._nativeTextSelection?.shouldDeferEvent(event)) {
 			if (doubleTap) {
@@ -4287,6 +4343,7 @@ class PDFView {
 				this._resolveBackdropTap(event, pageTurnDirection);
 			}
 		}
+		this._lastTouchTap = touchTap ? { x: event.clientX, y: event.clientY, time: Date.now() } : null;
 		this._pointerDownTap = null;
 		// Update cursor after finishing the current action
 		if (position) {
@@ -4410,11 +4467,24 @@ class PDFView {
 		}
 
 		let position = this.pointerEventToPosition(event);
-		if (this._options.platform !== 'web' && event.button === 2) {
+		// The browser responds to a long press with touch by firing contextmenu with the main
+		// button. Handle it by selecting a word if over text; if the touch is away from text or
+		// is over a selection or annotation, open the context menu instead.
+		let touchHold = event.pointerType === 'touch' && event.button !== 2;
+		if (touchHold && this._startTouchWordSelection(position)) {
+			event.preventDefault();
+			return;
+		}
+		if (this._options.platform !== 'web' && (event.button === 2 || touchHold)) {
 			// Clear pointer down because the pointer up event won't be received in this iframe
 			// when opening a native context menu
 			this._pointerDownTriggered = false;
 			this._pointerDownTap = null;
+			// Cancel the action the long press started (e.g., dragging the selection). Otherwise,
+			// releasing the touch completes it like a tap, which deselects the text.
+			if (touchHold) {
+				this._clearPointerAction();
+			}
 			let br = this._iframe.getBoundingClientRect();
 			let selectableAnnotation;
 			if (position) {
