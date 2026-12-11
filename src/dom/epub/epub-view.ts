@@ -787,7 +787,11 @@ class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
 			return;
 		}
 		this._keepPosition(() => {
+			let heightBefore = this._iframe.clientHeight;
 			super._resizeIframeImmediate();
+			if (this._iframe.clientHeight !== heightBefore) {
+				this.flow.handleHeightChange();
+			}
 		});
 	}
 
