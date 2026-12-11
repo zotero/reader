@@ -499,9 +499,7 @@ const Note: React.FC<NoteProps> = (props) => {
 		return null;
 	}
 
-	let rect = annotation.range.getBoundingClientRect();
-	rect.x += doc.defaultView.scrollX;
-	rect.y += doc.defaultView.scrollY;
+	let rect = getBoundingPageRect(annotation.range);
 	let rtl = isRTL(annotation.range.commonAncestorContainer);
 	let staggerOffset = (staggerIndex || 0) * 15;
 	let x = rect.left + (rtl ? -25 : rect.width + 25) + (rtl ? -1 : 1) * staggerOffset;
@@ -542,9 +540,7 @@ let NotePreview: React.FC<NotePreviewProps> = (props) => {
 		return null;
 	}
 
-	let rect = annotation.range.getBoundingClientRect();
-	rect.x += doc.defaultView.scrollX;
-	rect.y += doc.defaultView.scrollY;
+	let rect = getBoundingPageRect(annotation.range);
 	return <SelectionBorder rect={rect} preview={true} key={annotation.key} />;
 };
 NotePreview.displayName = 'NotePreview';

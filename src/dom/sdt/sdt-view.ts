@@ -41,7 +41,6 @@ import DefaultFindProcessor, { createSearchContext } from "../common/lib/find";
 import { isPageRectVisible } from "../common/lib/rect";
 import { scrollIntoView } from "../common/lib/scroll-into-view";
 import { isRTLLang } from "../../common/lib/rtl";
-import { isSafari } from "../../common/lib/utilities";
 import { renderSDT } from "./lib/renderer";
 import sdtSCSS from './stylesheets/sdt.scss';
 
@@ -904,8 +903,7 @@ class SDTView extends DOMView<DOMViewState, SDTViewData> {
 			let scaleString = scale.toFixed(3);
 			if (CSS.supports('scale', scaleString)) {
 				this._iframeDocument.documentElement.style.setProperty('--scale', scaleString);
-				if (isSafari) {
-					// Scaling doesn't affect getClientRects() in Safari
+				if (this._isZoomExcludedFromClientRects) {
 					this._iframeCoordScaleFactor = scale;
 				}
 			}
