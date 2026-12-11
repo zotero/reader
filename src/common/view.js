@@ -86,6 +86,7 @@ class View {
 			// events (e.g. onSelectAnnotations) can reference annotation IDs, so a new
 			// annotation must always be delivered before anything can refer to it
 			saveNewAnnotationsImmediately: true,
+			skipSavingDebounce: options.skipAnnotationSavingDebounce,
 			onSave: options.onSaveAnnotations,
 			onDelete: options.onDeleteAnnotations || nop,
 			// Optional, lets the client mirror whether undo/redo are available
@@ -628,12 +629,15 @@ class View {
 
 	// Let the client know about a change made on its behalf right away instead of debouncing it
 	_saveImmediately(callback) {
+		// Restore the previous value, since a client can disable debouncing permanently
+		// (skipAnnotationSavingDebounce)
+		let skipDebounce = !!this._annotationManager._skipAnnotationSavingDebounce;
 		this._annotationManager._skipAnnotationSavingDebounce = true;
 		try {
 			return callback();
 		}
 		finally {
-			this._annotationManager._skipAnnotationSavingDebounce = false;
+			this._annotationManager._skipAnnotationSavingDebounce = skipDebounce;
 		}
 	}
 
