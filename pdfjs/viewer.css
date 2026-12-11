@@ -493,3 +493,50 @@ body, #viewerContainer {
 :root[data-color-scheme=dark] .pdfViewer .page {
 	background-color: var(--background-color);
 }
+
+/* Preview mode (e.g., in Zotero's item pane) */
+:root[data-reader-preview] #mainContainer {
+	/* Hide left-side vertical line */
+	margin-inline-start: -1px;
+}
+
+:root[data-reader-preview] #viewerContainer {
+	overflow: hidden;
+}
+
+:root[data-reader-preview] .pdfViewer {
+	padding: 6px 0;
+}
+
+:root[data-reader-preview] .pdfViewer .page {
+	border-radius: 5px;
+	box-shadow: none;
+}
+
+:root[data-reader-preview] .pdfViewer .page::before {
+	content: "";
+	position: absolute;
+	height: 100%;
+	width: 100%;
+	border-radius: 5px;
+}
+
+@media (prefers-color-scheme: light) {
+	:root[data-reader-preview] body #viewerContainer {
+		background-color: #f2f2f2 !important;
+	}
+
+	:root[data-reader-preview] .pdfViewer .page::before {
+		box-shadow: inset 0 0 0 1px #0000001a;
+	}
+}
+
+@media (prefers-color-scheme: dark) {
+	:root[data-reader-preview] body #viewerContainer {
+		background-color: #303030 !important;
+	}
+
+	:root[data-reader-preview] .pdfViewer .page::before {
+		box-shadow: inset 0 0 0 1px #ffffff1f;
+	}
+}

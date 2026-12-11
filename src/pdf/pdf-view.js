@@ -290,6 +290,7 @@ class PDFView {
 			this._updateColorScheme();
 			let root = this._iframeWindow.document.documentElement;
 			root.toggleAttribute('data-mobile-reader', !!this._mobile);
+			root.toggleAttribute('data-reader-preview', !!this._preview);
 			this._updatePenActiveState();
 			// This is necessary to make sure this is called after webviewerloaded
 			setTimeout(() => {

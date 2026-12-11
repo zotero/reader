@@ -431,6 +431,9 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 		this._iframeDocument.documentElement.classList.toggle('is-firefox', isFirefox);
 		this._iframeDocument.documentElement.classList.toggle('is-safari', isSafari);
+		if (this._options.preview) {
+			this._iframeDocument.documentElement.setAttribute('data-reader-preview', '');
+		}
 
 		// Pass options to setters that were delayed until iframe initialization
 		this.setAnnotations(this._options.annotations);
