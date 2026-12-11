@@ -20,3 +20,17 @@ body.force-static-theme {
 		color: var(--text-color);
 	}
 }
+
+// Preview mode: non-interactive, desktop width scaled down by --win-scale
+:root[data-reader-preview] {
+	pointer-events: none !important;
+	user-select: none !important;
+	min-width: 1024px;
+	transform: scale(var(--win-scale, 1));
+	transform-origin: 0 0;
+	overflow-x: hidden;
+
+	body {
+		overflow-y: visible;
+	}
+}

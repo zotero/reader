@@ -67,6 +67,7 @@ class Reader {
 		this._data = options.data;
 		this._password = options.password;
 		this._preview = options.preview;
+		document.documentElement.toggleAttribute('data-reader-preview', !!this._preview);
 
 		this._getSDTPack = typeof options.getSDTPack === 'function' ? options.getSDTPack : null;
 		this._sdtReaderPromise = null;

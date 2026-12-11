@@ -1,0 +1,20 @@
+// Preview mode: tighter margins
+:root[data-reader-preview] body.flow-mode-paginated {
+	margin: 8px !important;
+
+	> .sections {
+		min-height: calc(100vh - 16px);
+		max-height: calc(100vh - 16px);
+
+		&.spread-mode-odd {
+			column-width: calc(50vw - 16px);
+		}
+	}
+
+	replaced-body {
+		img, svg, audio, video {
+			max-width: calc(50vw - 16px) !important;
+			max-height: calc(100vh - 16px) !important;
+		}
+	}
+}
