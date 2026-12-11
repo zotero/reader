@@ -21,8 +21,7 @@ body.force-static-theme {
 	}
 }
 
-// Preview mode (e.g., in Zotero's item pane): non-interactive, laid out at desktop
-// width and scaled down to fit by --win-scale (set by the embedder)
+// Preview mode: non-interactive, desktop width scaled down by --win-scale
 :root[data-reader-preview] {
 	pointer-events: none !important;
 	user-select: none !important;
