@@ -62,7 +62,7 @@ body.enable-horizontal-split-view {
 	}
 }
 
-// Preview mode (e.g., in Zotero's item pane) has no reader UI around the view
+// Preview mode: no reader UI
 :root[data-reader-preview] {
 	#reader-ui {
 		display: none;

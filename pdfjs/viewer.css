@@ -494,7 +494,7 @@ body, #viewerContainer {
 	background-color: var(--background-color);
 }
 
-/* Preview mode (e.g., in Zotero's item pane) */
+/* Preview mode */
 :root[data-reader-preview] #mainContainer {
 	/* Hide left-side vertical line */
 	margin-inline-start: -1px;
