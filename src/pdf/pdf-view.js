@@ -214,6 +214,8 @@ class PDFView {
 
 		this._iframeWindow = null;
 		this._documentData = new PDFDocumentData({
+			linkScan: options.linkScan,
+			primary: this._primary,
 			preview: this._preview,
 			resolveDestination: dest => this._getPositionFromDestination(dest),
 			isInteractionActive: () => this._hasActiveInteraction(),
@@ -666,8 +668,11 @@ class PDFView {
 		if (this._destroyed) {
 			return;
 		}
+		if (semanticChanged || this._options?.linkScan) {
+			let retained = this._options?.linkScan && this._pdfPages[pageIndex].overlays;
+			this._resetSemanticOverlayState(pageIndex, retained);
+		}
 		if (semanticChanged) {
-			this._resetSemanticOverlayState(pageIndex);
 			this._syncSelectionAfterSemanticChange();
 		}
 		this._render([pageIndex]);
@@ -704,32 +709,40 @@ class PDFView {
 		return this._documentData.ensurePage(pageIndex, pdfPage);
 	}
 
-	_resetSemanticOverlayState(pageIndex = null) {
-		let onPage = value => pageIndex === null
-			|| value?.position?.pageIndex === pageIndex
-			|| value?.pageIndex === pageIndex;
+	_resetSemanticOverlayState(pageIndex = null, retained) {
+		// Desktop overlays keep their identity when another link arrives.
+		let shouldClear = value => {
+			if (pageIndex !== null && value?.position?.pageIndex !== pageIndex && value?.pageIndex !== pageIndex) {
+				return false;
+			}
+			return !retained?.some(link => link === value || link === value?.object || link.position === value);
+		};
 		let hadOverlayState = !!(
-			onPage(this._hover) && this._hover
-			|| onPage(this._selectedOverlay) && this._selectedOverlay
-			|| this._focusedObject?.type === 'overlay' && onPage(this._focusedObject)
-			|| this._lastFocusedObject?.type === 'overlay' && onPage(this._lastFocusedObject)
+			shouldClear(this._hover) && this._hover
+			|| shouldClear(this._selectedOverlay) && this._selectedOverlay
+			|| this._focusedObject?.type === 'overlay' && shouldClear(this._focusedObject)
+			|| this._lastFocusedObject?.type === 'overlay' && shouldClear(this._lastFocusedObject)
 		);
-		if (hadOverlayState) {
+		if (retained && !hadOverlayState) {
+			return;
+		}
+		let closePopup = hadOverlayState && (!retained || shouldClear(this._selectedOverlay));
+		if (closePopup) {
 			this._overlayRevision++;
 		}
-		if (onPage(this._hover)) {
+		if (shouldClear(this._hover)) {
 			this._hover = null;
 		}
-		if (onPage(this._selectedOverlay)) {
+		if (shouldClear(this._selectedOverlay)) {
 			this._selectedOverlay = null;
 		}
-		if (this._focusedObject?.type === 'overlay' && onPage(this._focusedObject)) {
+		if (this._focusedObject?.type === 'overlay' && shouldClear(this._focusedObject)) {
 			this._focusedObject = null;
 		}
-		if (this._lastFocusedObject?.type === 'overlay' && onPage(this._lastFocusedObject)) {
+		if (this._lastFocusedObject?.type === 'overlay' && shouldClear(this._lastFocusedObject)) {
 			this._lastFocusedObject = null;
 		}
-		if (hadOverlayState) {
+		if (closePopup) {
 			this._onSetOverlayPopup(null);
 		}
 		for (let page of this._iframeWindow?.PDFViewerApplication?.pdfViewer?._pages || []) {
@@ -853,6 +866,9 @@ class PDFView {
 	_handlePageDestroy(originalPage) {
 		let pageIndex = originalPage.id - 1;
 		this._pages = this._pages.filter(x => x.originalPage !== originalPage);
+		if (!this._destroyed && this._options?.linkScan) {
+			this._resetSemanticOverlayState(pageIndex);
+		}
 		this._documentData.releasePage(pageIndex);
 	}
 
@@ -1815,7 +1831,8 @@ class PDFView {
 	}
 
 	async _openOverlayPopup(overlay, revision = this._overlayRevision) {
-		if (revision !== this._overlayRevision) {
+		if (revision !== this._overlayRevision
+				|| (this._options?.linkScan && !this._pdfPages[overlay.position.pageIndex]?.overlays.includes(overlay))) {
 			return;
 		}
 		this._selectedOverlay = overlay;
@@ -1828,7 +1845,7 @@ class PDFView {
 			let preview = await this._pdfRenderer?.renderPreviewPage(
 				overlay.destinationPosition
 			);
-			if (!preview || revision !== this._overlayRevision) {
+			if (!preview || revision !== this._overlayRevision || this._selectedOverlay !== overlay) {
 				return;
 			}
 			Object.assign(popup, preview);

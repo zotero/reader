@@ -2,6 +2,7 @@ import {
 	buildAnnotationLinkOverlays,
 	loadPDFPageSources,
 } from './pdf-page-data.mjs';
+import { composeLegacyLinks } from './legacy-links.mjs';
 
 const MAX_CONCURRENT_PAGE_PROJECTIONS = 2;
 
@@ -12,6 +13,8 @@ const MAX_CONCURRENT_PAGE_PROJECTIONS = 2;
  */
 export class PDFDocumentData {
 	constructor({
+		linkScan,
+		primary,
 		resolveDestination,
 		isInteractionActive = () => false,
 		onPageData,
@@ -19,6 +22,8 @@ export class PDFDocumentData {
 		preview = false,
 	} = {}) {
 		this.pages = {};
+		this._linkScan = linkScan;
+		this._primary = primary;
 		this.firstPageReadyPromise = preview
 			? Promise.resolve(null)
 			: new Promise(resolve => this._resolveFirstPageReady = resolve);
@@ -48,6 +53,9 @@ export class PDFDocumentData {
 
 	setDocument(pdfDocument, { loadPageLabels = true } = {}) {
 		this._pdfDocument = pdfDocument;
+		if (this._linkScan) {
+			this._loadLinks(pdfDocument);
+		}
 		if (loadPageLabels) {
 			this._loadNativePageLabels();
 		}
@@ -91,7 +99,9 @@ export class PDFDocumentData {
 			let {
 				pageData: pageDataPromise,
 				annotations: annotationsPromise,
-			} = loadPDFPageSources(this._pdfDocument, pdfPage, pageIndex);
+			} = loadPDFPageSources(pdfPage, () => (this._linkScan
+				? this._pdfDocument.getPageDataWithLinks({ pageIndex })
+				: this._pdfDocument.getPageData({ pageIndex })));
 			let isCurrent = () => this._isPageCurrent(pageIndex, revision);
 			let publish = (changes) => {
 				if (!isCurrent()) {
@@ -105,10 +115,7 @@ export class PDFDocumentData {
 					...changes,
 				};
 				this._basicPages[pageIndex] = pageData;
-				this.pages[pageIndex] = this._composePage(pageIndex, pageData);
-				this._onPageData?.(pageIndex, this.pages[pageIndex], {
-					semanticChanged: false,
-				});
+				this._publishPage(pageIndex);
 				return this.pages[pageIndex];
 			};
 
@@ -157,6 +164,7 @@ export class PDFDocumentData {
 				? pageDataResult.value
 				: null;
 			return publish({
+				...(rawPageData?.parsedLinks && { parsedLinks: rawPageData.parsedLinks }),
 				chars: Array.isArray(rawPageData?.chars) ? rawPageData.chars : [],
 				viewBox: Array.isArray(rawPageData?.viewBox) ? rawPageData.viewBox : pdfPage.view,
 			});
@@ -278,7 +286,45 @@ export class PDFDocumentData {
 		this._resolveFirstPageReady = null;
 	}
 
+	async _loadLinks(pdfDocument) {
+		if (this._primary) {
+			let ready = await this.firstPageReadyPromise;
+			if (!ready || this._destroyed) {
+				return;
+			}
+			try {
+				this._linkScan.resolve(await pdfDocument.getLegacyLinks());
+			}
+			catch (error) {
+				console.warn('Failed to detect PDF links', error);
+				this._linkScan.resolve({});
+			}
+		}
+		let pages = await this._linkScan.promise;
+		// Keep the pointer-down target stable until this gesture ends.
+		while (!this._destroyed && this._isInteractionActive()) {
+			await new Promise(resolve => setTimeout(resolve, 16));
+		}
+		if (this._destroyed || this._pdfDocument !== pdfDocument) {
+			return;
+		}
+		this._links = pages;
+		for (let index of Object.keys(this._basicPages).map(Number)) {
+			if (pages[index]) {
+				this._publishPage(index);
+			}
+		}
+	}
+
+	_publishPage(pageIndex) {
+		this.pages[pageIndex] = this._composePage(pageIndex, this._basicPages[pageIndex]);
+		this._onPageData?.(pageIndex, this.pages[pageIndex], { semanticChanged: false });
+	}
+
 	_composePage(pageIndex, pageData) {
+		if (this._linkScan) {
+			pageData = { ...pageData, overlays: composeLegacyLinks(pageData, this._links?.[pageIndex]) };
+		}
 		let semanticPage = this._semanticPages[pageIndex];
 		if (!semanticPage) {
 			return pageData;
@@ -324,7 +370,7 @@ export class PDFDocumentData {
 			semanticPage = await entry.document.projectPage(
 				entry.pageIndex,
 				entry.expectedDocument,
-				{ signal: entry.controller.signal }
+				{ signal: entry.controller.signal, textFlowOnly: !!this._linkScan }
 			);
 			if (semanticPage) {
 				while (this._isSemanticEntryCurrent(entry)

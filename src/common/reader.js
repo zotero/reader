@@ -2214,8 +2214,13 @@ class Reader {
 			});
 		}
 		else if (this._type === 'pdf') {
+			// One temporary Z10 link scan for both full desktop PDF panes.
+			if (primary && !this._preview && (this._platform === 'zotero' || (window.dev && !this._platform))) {
+				this._pdfLinkScan = Promise.withResolvers();
+			}
 			view = new PDFView({
 				...common,
+				linkScan: this._pdfLinkScan,
 				password: this._password,
 				pageLabels: this._state.pageLabels,
 				createSDTIntegration: this._sdtDocumentSession

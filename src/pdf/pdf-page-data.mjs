@@ -14,9 +14,9 @@ function settlePageSource(load) {
 		);
 }
 
-export function loadPDFPageSources(pdfDocument, pdfPage, pageIndex) {
+export function loadPDFPageSources(pdfPage, loadPageData) {
 	return {
-		pageData: settlePageSource(() => pdfDocument.getPageData({ pageIndex })),
+		pageData: settlePageSource(loadPageData),
 		annotations: settlePageSource(
 			() => pdfPage.getAnnotations({ intent: 'display' })
 		),

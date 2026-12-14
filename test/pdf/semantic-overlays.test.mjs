@@ -155,11 +155,8 @@ test('keeps native PDF link annotations independent from structured page data', 
 
 	let pageData = deferred();
 	let annotations = [{ rect: [0, 0, 10, 10], url: 'https://example.com' }];
-	let sources = loadPDFPageSources({
-		getPageData: () => pageData.promise,
-	}, {
-		getAnnotations: () => annotations,
-	}, 0);
+	let page = { getAnnotations: () => annotations };
+	let sources = loadPDFPageSources(page, () => pageData.promise);
 	assert.deepEqual(await sources.annotations, {
 		status: 'fulfilled',
 		value: annotations,
@@ -170,13 +167,9 @@ test('keeps native PDF link annotations independent from structured page data', 
 		value: { chars: [] },
 	});
 
-	let throwing = loadPDFPageSources({
-		getPageData() {
-			throw new Error('unsupported');
-		},
-	}, {
-		getAnnotations: () => annotations,
-	}, 0);
+	let throwing = loadPDFPageSources(page, () => {
+		throw new Error('unsupported');
+	});
 	assert.equal((await throwing.pageData).status, 'rejected');
 	assert.deepEqual(await throwing.annotations, {
 		status: 'fulfilled',
@@ -512,6 +505,9 @@ test('projects PDF SDT links, citations, and exact text-flow geometry', async ()
 		auxiliary: [[10, 90, 15, 100]],
 		excluded: [[0, 90, 5, 100]],
 	});
+	let { page: flow } = await projectStructurePage(structure, 0, undefined, { textFlowOnly: true });
+	assert.deepEqual(flow.overlays, []);
+	assert.deepEqual(flow.textFlowRects, page.textFlowRects);
 	let classified = applyTextFlowClasses([
 		{ c: 'H', rect: [0, 90, 5, 100] },
 		{ c: 'A', rect: [10, 90, 15, 100] },

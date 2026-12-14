@@ -365,7 +365,7 @@ export default class Page {
 	// Citation and matched internal-link text colors, with overlay tints for
 	// regions where PDF.js cannot safely recolor text.
 	static getTextColorRegions(pageData, pageIndex) {
-		if (pageData?.semanticFlowRevision === undefined) {
+		if (!pageData?.parsedLinks && pageData?.semanticFlowRevision === undefined) {
 			return null;
 		}
 		let regions = [];

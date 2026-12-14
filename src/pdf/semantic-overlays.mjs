@@ -1261,6 +1261,14 @@ export class LazyPDFSDTDocument {
 			control
 		);
 		let textEntries = await collectSemanticTextEntries(roots, control);
+		if (options.textFlowOnly) {
+			// Desktop gets links from PDF.js. Avoid reading bibliography blocks twice.
+			return {
+				pageIndex,
+				overlays: [],
+				textFlowRects: await getTextFlowRects(textEntries, this.pageCount, control, pageIndex),
+			};
+		}
 		await loadReferencedBlocks(
 			this._reader,
 			structure.content,
