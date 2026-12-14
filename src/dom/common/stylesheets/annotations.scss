@@ -20,9 +20,9 @@
 	}
 }
 
-// Safari: Scale each annotation, because scaling applied to other elements
+// Older WebKit: Scale each annotation, because zoom applied to other elements
 // doesn't affect getClientRects()
-:host(:is(:root.is-safari *)) .annotation-container {
+:host(:is(:root.zoom-excluded-from-client-rects *)) .annotation-container {
 	scale: var(--scale, none);
 	transform-origin: 0 0;
 }

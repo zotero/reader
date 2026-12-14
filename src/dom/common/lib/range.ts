@@ -1,6 +1,6 @@
 import { isFirefox, isWin } from "../../../common/lib/utilities";
 import { closestElement } from "./nodes";
-import { getBoundingRect, isErrorRect, isPageRectVisible, rectsIntersect } from "./rect";
+import { getBoundingRect, getScrollCoords, isErrorRect, isPageRectVisible, rectsIntersect } from "./rect";
 
 /**
  * Wraps the properties of a Range object in a static structure so that they don't change when the DOM changes.
@@ -297,8 +297,11 @@ export function getBoundingPageRect(rangeOrElem: Range | PersistentRange | Eleme
 	let rect = rangeOrElem.getBoundingClientRect();
 	let win = ('ownerDocument' in rangeOrElem ? rangeOrElem : rangeOrElem.startContainer)
 		.ownerDocument?.defaultView;
-	rect.x += win?.scrollX ?? 0;
-	rect.y += win?.scrollY ?? 0;
+	if (win) {
+		let { scrollX, scrollY } = getScrollCoords(win);
+		rect.x += scrollX;
+		rect.y += scrollY;
+	}
 	return rect;
 }
 
@@ -306,9 +309,12 @@ export function getPageRects(rangeOrElem: Range | PersistentRange | Element): DO
 	let rects = rangeOrElem.getClientRects();
 	let win = ('ownerDocument' in rangeOrElem ? rangeOrElem : rangeOrElem.startContainer)
 		.ownerDocument?.defaultView;
-	for (let rect of rects) {
-		rect.x += win?.scrollX ?? 0;
-		rect.y += win?.scrollY ?? 0;
+	if (win) {
+		let { scrollX, scrollY } = getScrollCoords(win);
+		for (let rect of rects) {
+			rect.x += scrollX;
+			rect.y += scrollY;
+		}
 	}
 	return rects;
 }
