@@ -215,9 +215,13 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	scale = 1;
 
+	/** Scale that documents without their own scale open at, and that zoomReset() returns to */
+	protected _defaultScale: number;
+
 	protected constructor(options: DOMViewOptions<State, Data>) {
 		this._options = options;
 		this._container = options.container;
+		this._defaultScale = this._clampScale(options.defaultScale ?? 1);
 
 		this._selectedAnnotationIDs = options.selectedAnnotationIDs;
 		// Don't show annotations if this is false
@@ -2666,14 +2670,27 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		let scale = this.scale;
 		if (scale === undefined) scale = 1;
 		scale += delta;
-		scale = Math.max(this.MIN_SCALE, Math.min(this.MAX_SCALE, scale));
-		this._setScale(scale);
+		this._setScale(this._clampScale(scale));
 		this._handleViewUpdate();
 	}
 
 	zoomReset() {
-		this._setScale(1);
+		this._setScale(this._defaultScale);
 		this._handleViewUpdate();
+	}
+
+	setDefaultScale(scale: number) {
+		this._defaultScale = this._clampScale(scale);
+		this._updateViewStats();
+	}
+
+	protected get _canZoomReset(): boolean {
+		// Compare at the precision that the scale is stored with in the view state
+		return Math.round(this.scale * 1000) !== Math.round(this._defaultScale * 1000);
+	}
+
+	protected _clampScale(scale: number): number {
+		return Math.max(this.MIN_SCALE, Math.min(this.MAX_SCALE, scale));
 	}
 
 	protected abstract _setScale(scale: number): void;
@@ -2778,6 +2795,7 @@ export type DOMViewOptions<State extends DOMViewState, Data> = {
 	overlayPopup: OverlayPopupParams | null;
 	findState: FindState;
 	viewState?: State;
+	defaultScale?: number; // Used when viewState has no scale, and by zoomReset(). Defaults to 1.
 	fontFamily?: string;
 	hyphenate?: boolean;
 	penActive?: boolean;

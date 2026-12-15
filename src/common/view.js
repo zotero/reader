@@ -184,6 +184,7 @@ class View {
 			...this._getCommonViewOptions(),
 			annotations: this._options.annotations || [],
 			viewState: this._options.viewState || null,
+			defaultScale: this._options.defaultScale,
 			location: this._options.location || null,
 			onChangeViewState: debounce(this._options.onChangeViewState, DEBOUNCE_STATE_CHANGE),
 			onChangeViewStats: (stats) => {
@@ -683,6 +684,11 @@ class View {
 
 	zoomReset() {
 		this._activeView?.zoomReset();
+	}
+
+	// Scale that zoomReset() returns to in the base view. EPUB and snapshot only.
+	setDefaultScale(scale) {
+		this._view?.setDefaultScale?.(scale);
 	}
 
 	navigate(location) {

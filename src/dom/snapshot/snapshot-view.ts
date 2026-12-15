@@ -176,7 +176,7 @@ class SnapshotView extends DOMView<SnapshotViewState, SnapshotViewData> {
 
 		// Validate viewState and its properties
 		// Also make sure this doesn't trigger _updateViewState
-		this._setScale(viewState.scale ?? 1);
+		this._setScale(viewState.scale ?? this._defaultScale);
 		if (this._options.location) {
 			this.navigate(this._options.location, { behavior: 'instant' });
 		}
@@ -536,7 +536,7 @@ class SnapshotView extends DOMView<SnapshotViewState, SnapshotViewData> {
 			canCopy: !!this._selectedAnnotationIDs.length || !(this._iframeWindow.getSelection()?.isCollapsed ?? true),
 			canZoomIn: this.scale === undefined || this.scale < this.MAX_SCALE,
 			canZoomOut: this.scale === undefined || this.scale > this.MIN_SCALE,
-			canZoomReset: this.scale !== undefined && this.scale !== 1,
+			canZoomReset: this._canZoomReset,
 			canNavigateBack: this._history.canNavigateBack,
 			canNavigateForward: this._history.canNavigateForward,
 			appearance: this.appearance,
