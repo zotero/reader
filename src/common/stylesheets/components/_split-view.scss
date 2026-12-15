@@ -61,3 +61,15 @@ body.enable-horizontal-split-view {
 		}
 	}
 }
+
+// Preview mode: no reader UI
+:root[data-reader-preview] {
+	#reader-ui {
+		display: none;
+	}
+
+	#split-view, .split-view {
+		top: 0;
+		inset-inline-start: 0;
+	}
+}
