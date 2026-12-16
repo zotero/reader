@@ -215,7 +215,6 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	scale = 1;
 
-	/** Scale that documents without their own scale open at, and that zoomReset() returns to */
 	protected _defaultScale: number;
 
 	protected constructor(options: DOMViewOptions<State, Data>) {
@@ -2235,7 +2234,6 @@ abstract class DOMView<State extends DOMViewState, Data> {
 			event.preventDefault();
 
 			let pinchDistance = Math.hypot(event.touches[0].pageX - event.touches[1].pageX, event.touches[0].pageY - event.touches[1].pageY);
-			// Proportional to the current scale, so a pinch feels the same across the whole range
 			this.zoomBy(this.scale * (pinchDistance / this._lastPinchDistance - 1) / 10);
 			this._lastPinchDistance = pinchDistance;
 		}
@@ -2685,7 +2683,6 @@ abstract class DOMView<State extends DOMViewState, Data> {
 	}
 
 	protected get _canZoomReset(): boolean {
-		// Compare at the precision that the scale is stored with in the view state
 		return Math.round(this.scale * 1000) !== Math.round(this._defaultScale * 1000);
 	}
 
@@ -2795,7 +2792,7 @@ export type DOMViewOptions<State extends DOMViewState, Data> = {
 	overlayPopup: OverlayPopupParams | null;
 	findState: FindState;
 	viewState?: State;
-	defaultScale?: number; // Used when viewState has no scale, and by zoomReset(). Defaults to 1.
+	defaultScale?: number;
 	fontFamily?: string;
 	hyphenate?: boolean;
 	penActive?: boolean;

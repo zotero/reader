@@ -686,7 +686,6 @@ class View {
 		this._activeView?.zoomReset();
 	}
 
-	// Scale that zoomReset() returns to in the base view. EPUB and snapshot only.
 	setDefaultScale(scale) {
 		this._view?.setDefaultScale?.(scale);
 	}
