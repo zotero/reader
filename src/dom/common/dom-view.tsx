@@ -84,7 +84,7 @@ const PEN_ACTIVE_TIMEOUT = 5 * 60 * 1000;
 abstract class DOMView<State extends DOMViewState, Data> {
 	readonly MIN_SCALE = 0.6;
 
-	readonly MAX_SCALE = 1.8;
+	readonly MAX_SCALE = 4;
 
 	initializedPromise: Promise<void>;
 
@@ -238,9 +238,12 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	scale = 1;
 
+	protected _defaultScale: number;
+
 	protected constructor(options: DOMViewOptions<State, Data>) {
 		this._options = options;
 		this._container = options.container;
+		this._defaultScale = this._clampScale(options.defaultScale ?? 1);
 
 		this._selectedAnnotationIDs = options.selectedAnnotationIDs;
 		// Don't show annotations if this is false
@@ -2258,7 +2261,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 			event.preventDefault();
 
 			let pinchDistance = Math.hypot(event.touches[0].pageX - event.touches[1].pageX, event.touches[0].pageY - event.touches[1].pageY);
-			this.zoomBy((pinchDistance / this._lastPinchDistance - 1) / 10);
+			this.zoomBy(this.scale * (pinchDistance / this._lastPinchDistance - 1) / 10);
 			this._lastPinchDistance = pinchDistance;
 		}
 	}
@@ -2692,14 +2695,26 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		let scale = this.scale;
 		if (scale === undefined) scale = 1;
 		scale += delta;
-		scale = Math.max(this.MIN_SCALE, Math.min(this.MAX_SCALE, scale));
-		this._setScale(scale);
+		this._setScale(this._clampScale(scale));
 		this._handleViewUpdate();
 	}
 
 	zoomReset() {
-		this._setScale(1);
+		this._setScale(this._defaultScale);
 		this._handleViewUpdate();
+	}
+
+	setDefaultScale(scale: number) {
+		this._defaultScale = this._clampScale(scale);
+		this._updateViewStats();
+	}
+
+	protected get _canZoomReset(): boolean {
+		return Math.round(this.scale * 1000) !== Math.round(this._defaultScale * 1000);
+	}
+
+	protected _clampScale(scale: number): number {
+		return Math.max(this.MIN_SCALE, Math.min(this.MAX_SCALE, scale));
 	}
 
 	protected abstract _setScale(scale: number): void;
@@ -2804,6 +2819,7 @@ export type DOMViewOptions<State extends DOMViewState, Data> = {
 	overlayPopup: OverlayPopupParams | null;
 	findState: FindState;
 	viewState?: State;
+	defaultScale?: number;
 	fontFamily?: string;
 	hyphenate?: boolean;
 	penActive?: boolean;

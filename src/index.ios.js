@@ -150,6 +150,11 @@ window.setSDTPack = (options) => {
 	});
 };
 
+window.setDefaultScale = (options) => {
+	log("Set default scale: " + options.scale);
+	window._view.setDefaultScale(options.scale);
+};
+
 window.setAppearance = (options) => {
 	log("Set appearance: lineHeight=" + options.lineHeight + "; pageWidth=" + options.pageWidth);
 	window._view.setAppearance(options);

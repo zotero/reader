@@ -134,7 +134,7 @@ class SDTView extends DOMView<DOMViewState, SDTViewData> {
 
 		await super._handleViewCreated(viewState);
 
-		this._setScale(viewState.scale ?? 1);
+		this._setScale(viewState.scale ?? this._defaultScale);
 		this._initOutline();
 		if (getBlockCrops) {
 			this._prepareSourceCrops(getBlockCrops);
@@ -704,7 +704,7 @@ class SDTView extends DOMView<DOMViewState, SDTViewData> {
 			canCopy: !!this._selectedAnnotationIDs.length || !(this._iframeWindow.getSelection()?.isCollapsed ?? true),
 			canZoomIn: this.scale === undefined || this.scale < this.MAX_SCALE,
 			canZoomOut: this.scale === undefined || this.scale > this.MIN_SCALE,
-			canZoomReset: this.scale !== undefined && this.scale !== 1,
+			canZoomReset: this._canZoomReset,
 			canNavigateBack: this._history.canNavigateBack,
 			canNavigateForward: this._history.canNavigateForward,
 			canNavigateToFirstPage: pageIndex !== null && pageIndex > 0,
