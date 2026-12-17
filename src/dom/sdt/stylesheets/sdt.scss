@@ -5,6 +5,11 @@
 	text-align: justify;
 	text-rendering: optimizeLegibility;
 
+	// Justified text leaves big gaps between words on phone-size screens
+	@media (max-width: 600px) {
+		text-align: start;
+	}
+
 	// Dynamic leading (from readium-css)
 	--content-line-height-compensation: 1;
 	--content-line-height: calc(
