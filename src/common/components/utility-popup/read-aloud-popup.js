@@ -16,6 +16,7 @@ import IconDismiss from '../../../../res/icons/16/x-8.svg';
 import { Localized, useLocalization } from '@fluent/react';
 import CustomSelect from '../common/custom-select';
 import LanguageRegionSelect from '../../read-aloud/components/language-region-select';
+import { READ_ALOUD_MIN_SPEED, READ_ALOUD_MAX_SPEED, READ_ALOUD_SPEED_STEP } from '../../defines';
 import { getBaseLanguage } from '../../read-aloud/lang';
 import { useSamplePlayback } from '../../read-aloud/components/use-sample-playback';
 import { useMediaControls } from '../../read-aloud/components/use-media-controls';
@@ -344,9 +345,9 @@ function SpeedSlider(props) {
 				id="read-aloud-speed"
 				aria-label={l10n.getString('reader-read-aloud-speed')}
 				type="range"
-				min="0.5"
-				max="3.0"
-				step="0.1"
+				min={READ_ALOUD_MIN_SPEED}
+				max={READ_ALOUD_MAX_SPEED}
+				step={READ_ALOUD_SPEED_STEP}
 				value={speedWhileDragging ?? speed}
 				tabIndex="-1"
 				onChange={handleSpeedChange}
