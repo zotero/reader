@@ -6,11 +6,19 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../pdfjs/compatibility.js', import.meta.url), 'utf8');
 const buildSource = readFileSync(new URL('../../pdfjs/build', import.meta.url), 'utf8');
 
-// AbortSignal and AbortController aren't JavaScript built-ins, so a bare vm context doesn't have them
+// AbortSignal, AbortController, Response and Blob aren't JavaScript built-ins, so a bare vm context doesn't have them
 function createBareContext() {
 	let ContextURL = class extends URL {};
 	let ContextAbortSignal = class extends AbortSignal {};
-	return vm.createContext({ URL: ContextURL, AbortSignal: ContextAbortSignal, AbortController });
+	let ContextResponse = class extends Response {};
+	let ContextBlob = class extends Blob {};
+	return vm.createContext({
+		URL: ContextURL,
+		AbortSignal: ContextAbortSignal,
+		AbortController,
+		Response: ContextResponse,
+		Blob: ContextBlob
+	});
 }
 
 function createContext() {
@@ -22,6 +30,8 @@ function createContext() {
 		AbortSignal.any = undefined;
 		ArrayBuffer.prototype.transfer = undefined;
 		ArrayBuffer.prototype.transferToFixedLength = undefined;
+			Response.prototype.bytes = undefined;
+			Blob.prototype.bytes = undefined;
 		Math.sumPrecise = undefined;
 		Uint8Array.prototype.toHex = undefined;
 	`, context);
@@ -51,6 +61,11 @@ test('mobile PDF.js compatibility methods match the APIs used by the current vie
 	assert.equal(vm.runInContext(`new Uint8Array([1, 2, 3]).buffer.transfer().byteLength`, context), 3);
 	assert.equal(vm.runInContext(`Array.from(new Uint8Array(new Uint8Array([1, 2, 3]).buffer.transfer(5)))`, context).join(), '1,2,3,0,0');
 	assert.equal(vm.runInContext(`Array.from(new Uint8Array(new Uint8Array([1, 2, 3]).buffer.transferToFixedLength(2)))`, context).join(), '1,2');
+	let responseBytes = await vm.runInContext(`new Response(new Uint8Array([1, 2, 3])).bytes()`, context);
+	assert.equal(Array.from(responseBytes).join(), '1,2,3');
+	assert.equal(responseBytes.constructor.name, 'Uint8Array');
+	let blobBytes = await vm.runInContext(`new Blob([new Uint8Array([4, 5])]).bytes()`, context);
+	assert.equal(Array.from(blobBytes).join(), '4,5');
 	assert.equal(vm.runInContext(`URL.parse('https://example.com/a').href`, context), 'https://example.com/a');
 	assert.equal(vm.runInContext(`URL.parse('not a URL')`, context), null);
 	assert.equal(await vm.runInContext(`Promise.try((a, b) => a + b, 2, 3)`, context), 5);
@@ -68,6 +83,8 @@ test('mobile PDF.js compatibility does not replace WebView implementations that 
 		AbortSignal.any = () => 'native-signal';
 		ArrayBuffer.prototype.transfer = () => 'native-transfer';
 		ArrayBuffer.prototype.transferToFixedLength = () => 'native-fixed';
+			Response.prototype.bytes = () => 'native-response-bytes';
+			Blob.prototype.bytes = () => 'native-blob-bytes';
 		Math.sumPrecise = () => 'native-math';
 		Uint8Array.prototype.toHex = () => 'native-hex';
 	`, context);
@@ -78,6 +95,8 @@ test('mobile PDF.js compatibility does not replace WebView implementations that 
 	assert.equal(vm.runInContext(`AbortSignal.any()`, context), 'native-signal');
 	assert.equal(vm.runInContext(`new ArrayBuffer(1).transfer()`, context), 'native-transfer');
 	assert.equal(vm.runInContext(`new ArrayBuffer(1).transferToFixedLength()`, context), 'native-fixed');
+	assert.equal(vm.runInContext(`new Response().bytes()`, context), 'native-response-bytes');
+	assert.equal(vm.runInContext(`new Blob().bytes()`, context), 'native-blob-bytes');
 	assert.equal(vm.runInContext(`Math.sumPrecise()`, context), 'native-math');
 	assert.equal(vm.runInContext(`new Uint8Array().toHex()`, context), 'native-hex');
 });
