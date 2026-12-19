@@ -64,7 +64,16 @@ defineMethod(ArrayBuffer.prototype, 'transferToFixedLength', function transferTo
 	return copyArrayBuffer(this, newLength);
 });
 
-defineMethod(Math, 'sumPrecise', function sumPrecise(numbers) {
+// Chromium 132
+defineMethod(Response.prototype, 'bytes', async function bytes() {
+	return new Uint8Array(await this.arrayBuffer());
+});
+
+defineMethod(Blob.prototype, 'bytes', async function bytes() {
+	return new Uint8Array(await this.arrayBuffer());
+});
+
+defineMethod(Math, 'sumPrecise',function sumPrecise(numbers) {
 	return numbers.reduce((sum, value) => sum + value, 0);
 });
 
