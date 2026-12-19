@@ -6,12 +6,22 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../pdfjs/compatibility.js', import.meta.url), 'utf8');
 const buildSource = readFileSync(new URL('../../pdfjs/build', import.meta.url), 'utf8');
 
-function createContext() {
+// AbortSignal and AbortController aren't JavaScript built-ins, so a bare vm context doesn't have them
+function createBareContext() {
 	let ContextURL = class extends URL {};
-	let context = vm.createContext({ URL: ContextURL });
+	let ContextAbortSignal = class extends AbortSignal {};
+	return vm.createContext({ URL: ContextURL, AbortSignal: ContextAbortSignal, AbortController });
+}
+
+function createContext() {
+	let context = createBareContext();
 	vm.runInContext(`
 		URL.parse = undefined;
 		Promise.try = undefined;
+		Promise.withResolvers = undefined;
+		AbortSignal.any = undefined;
+		ArrayBuffer.prototype.transfer = undefined;
+		ArrayBuffer.prototype.transferToFixedLength = undefined;
 		Math.sumPrecise = undefined;
 		Uint8Array.prototype.toHex = undefined;
 	`, context);
@@ -21,6 +31,26 @@ function createContext() {
 
 test('mobile PDF.js compatibility methods match the APIs used by the current viewer', async () => {
 	let context = createContext();
+	let { promise, resolve } = vm.runInContext(`Promise.withResolvers()`, context);
+	resolve(7);
+	assert.equal(await promise, 7);
+	let rejected = vm.runInContext(`Promise.withResolvers()`, context);
+	rejected.reject(new Error('failure'));
+	await assert.rejects(rejected.promise, /failure/);
+	let controller = new AbortController();
+	context.signals = [controller.signal];
+	let combined = vm.runInContext(`AbortSignal.any(signals)`, context);
+	assert.equal(combined.aborted, false);
+	controller.abort('reason');
+	assert.equal(combined.aborted, true);
+	assert.equal(combined.reason, 'reason');
+	let aborted = new AbortController();
+	aborted.abort('early');
+	context.signals = [new AbortController().signal, aborted.signal];
+	assert.equal(vm.runInContext(`AbortSignal.any(signals)`, context).reason, 'early');
+	assert.equal(vm.runInContext(`new Uint8Array([1, 2, 3]).buffer.transfer().byteLength`, context), 3);
+	assert.equal(vm.runInContext(`Array.from(new Uint8Array(new Uint8Array([1, 2, 3]).buffer.transfer(5)))`, context).join(), '1,2,3,0,0');
+	assert.equal(vm.runInContext(`Array.from(new Uint8Array(new Uint8Array([1, 2, 3]).buffer.transferToFixedLength(2)))`, context).join(), '1,2');
 	assert.equal(vm.runInContext(`URL.parse('https://example.com/a').href`, context), 'https://example.com/a');
 	assert.equal(vm.runInContext(`URL.parse('not a URL')`, context), null);
 	assert.equal(await vm.runInContext(`Promise.try((a, b) => a + b, 2, 3)`, context), 5);
@@ -30,17 +60,24 @@ test('mobile PDF.js compatibility methods match the APIs used by the current vie
 });
 
 test('mobile PDF.js compatibility does not replace WebView implementations that already exist', () => {
-	let ContextURL = class extends URL {};
-	let context = vm.createContext({ URL: ContextURL });
+	let context = createBareContext();
 	vm.runInContext(`
 		URL.parse = () => 'native-url';
 		Promise.try = () => 'native-promise';
+		Promise.withResolvers = () => 'native-resolvers';
+		AbortSignal.any = () => 'native-signal';
+		ArrayBuffer.prototype.transfer = () => 'native-transfer';
+		ArrayBuffer.prototype.transferToFixedLength = () => 'native-fixed';
 		Math.sumPrecise = () => 'native-math';
 		Uint8Array.prototype.toHex = () => 'native-hex';
 	`, context);
 	vm.runInContext(source, context);
 	assert.equal(vm.runInContext(`URL.parse()`, context), 'native-url');
 	assert.equal(vm.runInContext(`Promise.try()`, context), 'native-promise');
+	assert.equal(vm.runInContext(`Promise.withResolvers()`, context), 'native-resolvers');
+	assert.equal(vm.runInContext(`AbortSignal.any()`, context), 'native-signal');
+	assert.equal(vm.runInContext(`new ArrayBuffer(1).transfer()`, context), 'native-transfer');
+	assert.equal(vm.runInContext(`new ArrayBuffer(1).transferToFixedLength()`, context), 'native-fixed');
 	assert.equal(vm.runInContext(`Math.sumPrecise()`, context), 'native-math');
 	assert.equal(vm.runInContext(`new Uint8Array().toHex()`, context), 'native-hex');
 });
