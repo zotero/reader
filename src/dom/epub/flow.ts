@@ -56,6 +56,11 @@ export interface Flow {
 	 */
 	canResizeWidthInPlace(newWidth: number): boolean;
 
+	/**
+	 * Called after the iframe's height has changed and the new size has been applied.
+	 */
+	handleHeightChange(): void;
+
 	destroy(): void;
 }
 
@@ -340,6 +345,10 @@ abstract class AbstractFlow implements Flow {
 
 	canResizeWidthInPlace(_newWidth: number): boolean {
 		return false;
+	}
+
+	handleHeightChange(): void {
+		// No-op by default
 	}
 }
 
@@ -1176,6 +1185,23 @@ export class PaginatedFlow extends AbstractFlow {
 	setSpreadMode(spreadMode: SpreadMode) {
 		this._sectionsContainer.classList.toggle('spread-mode-none', spreadMode === SpreadMode.None);
 		this._sectionsContainer.classList.toggle('spread-mode-odd', spreadMode === SpreadMode.Odd);
+	}
+
+	override handleHeightChange(): void {
+		// WebKit gives the multi-column container its new height when only the height changes (e.g. when
+		// the toolbar docked above the view is shown or hidden), but doesn't split the content into columns
+		// again, so the columns keep their old height and the text runs past the bottom of the page.
+		// Briefly changing column-width makes it lay out the columns again.
+		let columnWidth = parseFloat(getComputedStyle(this._sectionsContainer).columnWidth);
+		if (Number.isNaN(columnWidth)) {
+			// Not a multi-column layout (fixed-layout book)
+			return;
+		}
+		let style = this._sectionsContainer.style;
+		let inlineColumnWidth = style.columnWidth;
+		style.columnWidth = `${columnWidth - 1}px`;
+		void this._sectionsContainer.offsetHeight;
+		style.columnWidth = inlineColumnWidth;
 	}
 
 	override canResizeWidthInPlace(newWidth: number): boolean {
