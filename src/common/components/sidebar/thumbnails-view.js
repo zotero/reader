@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useContext, useEffect, useRef, memo } from 'react';
 import { useLocalization, Localized } from '@fluent/react';
 import cx from 'classnames';
-import { pressedNextKey, pressedPreviousKey } from '../../lib/utilities';
+import { isMac, pressedNextKey, pressedPreviousKey } from '../../lib/utilities';
 import { ReaderContext } from '../../reader';
 import IconOptions from '../../../../res/icons/16/options.svg';
 
@@ -88,7 +88,9 @@ function ThumbnailsView(props) {
 		let thumbnail = event.target.closest('.thumbnail');
 		if (thumbnail) {
 			let pageIndex = Array.from(containerRef.current.children).indexOf(thumbnail);
-			if (event.buttons !== 1 && selected.includes(pageIndex)) {
+			// Ctrl-click opens the context menu on macOS
+			let isContextClick = event.buttons !== 1 || (isMac() && event.ctrlKey);
+			if (isContextClick && selected.includes(pageIndex)) {
 				return;
 			}
 			if (event.shiftKey) {
@@ -101,7 +103,7 @@ function ThumbnailsView(props) {
 				}
 				setSelected([...new Set([...selected, ...range])]);
 			}
-			else if (event.metaKey || event.ctrlKey) {
+			else if (event.metaKey || (event.ctrlKey && !isMac())) {
 				if (selected.includes(pageIndex)) {
 					setSelected(selected.filter(x => x !== pageIndex));
 				}
