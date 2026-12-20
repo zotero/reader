@@ -226,6 +226,8 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	private _resizeObserver: ResizeObserver;
 
+	private _scrollGeometry = '';
+
 	private _lastResizeObserverWidth: number | null = null;
 
 	private _lastResizeObserverHeight: number | null = null;
@@ -427,6 +429,13 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		this._iframeDocument.addEventListener('scroll', this._handleScroll.bind(this), { passive: true });
 		this._iframeDocument.addEventListener('scroll', this._handleScrollCapture.bind(this), { passive: true, capture: true });
 		this._iframeDocument.addEventListener('wheel', this._handleWheelCapture.bind(this), { passive: false, capture: true });
+		// Resize observations are delivered after scroll events, so a scroll
+		// caused by a layout change still sees the old geometry
+		let geometryObserver = new this._iframeWindow.ResizeObserver(() => {
+			this._scrollGeometry = this._getScrollGeometry();
+		});
+		geometryObserver.observe(this._iframeDocument.documentElement);
+		geometryObserver.observe(this._iframeDocument.body);
 		this._iframeDocument.addEventListener('selectionchange', this._handleSelectionChange.bind(this));
 
 		this._iframeDocument.body.addEventListener('pointerleave', this._handlePointerLeave.bind(this));
@@ -2386,13 +2395,22 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	protected _handleScroll(event: Event) {
 		this._lastScrollTime = event.timeStamp;
-		if (this._readAloud.state?.active && !this._readAloud.scrolling) {
+		// Zooming and resizing also scroll, but they aren't navigation
+		let geometry = this._getScrollGeometry();
+		let layoutChanged = geometry !== this._scrollGeometry;
+		this._scrollGeometry = geometry;
+		if (this._readAloud.state?.active && !this._readAloud.scrolling && !layoutChanged) {
 			this._onManualNavigation();
 		}
 		requestAnimationFrame(() => {
 			this._renderAnnotations();
 			this._repositionPopups();
 		});
+	}
+
+	private _getScrollGeometry(): string {
+		let element = this._iframeDocument.documentElement;
+		return [element.clientWidth, element.clientHeight, element.scrollWidth, element.scrollHeight].join();
 	}
 
 	protected _onManualNavigation(): void {

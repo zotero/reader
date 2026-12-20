@@ -329,6 +329,43 @@ export function debounceUntilScrollFinishes(container, debounceTime = 100) {
 	});
 }
 
+/**
+ * Wait for a scroll that the app has just started. Unlike
+ * debounceUntilScrollFinishes(), a stalled main thread can't end the wait before
+ * the scroll has begun or in the middle of it. User input ends the wait at once,
+ * so that the user's own scrolling isn't taken for ours.
+ */
+export function waitForProgrammaticScroll(target, { startTimeout = 1000, quietTime = 150 } = {}) {
+	return new Promise((resolve) => {
+		let win = target.defaultView || target.ownerDocument.defaultView;
+		let hasScrollEnd = 'onscrollend' in win;
+		let inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+		let timeout;
+		let done = () => {
+			clearTimeout(timeout);
+			target.removeEventListener('scroll', handleScroll);
+			target.removeEventListener('scrollend', done);
+			for (let type of inputEvents) {
+				win.removeEventListener(type, done, true);
+			}
+			resolve();
+		};
+		let handleScroll = () => {
+			clearTimeout(timeout);
+			if (!hasScrollEnd) {
+				timeout = setTimeout(done, quietTime);
+			}
+		};
+		target.addEventListener('scroll', handleScroll);
+		target.addEventListener('scrollend', done);
+		for (let type of inputEvents) {
+			win.addEventListener(type, done, true);
+		}
+		// In case nothing moves
+		timeout = setTimeout(done, startTimeout);
+	});
+}
+
 // findLastIndex polyfill
 if (!Array.prototype.findLastIndex) {
 	Array.prototype.findLastIndex = function (callback, thisArg) {
