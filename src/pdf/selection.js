@@ -306,14 +306,30 @@ function getPrevLineClosestOffset(chars, offset) {
 	return closestOffset;
 }
 
+function endsSelectionWord(chars, index) {
+	let char = chars[index];
+	if (!char.wordBreakAfter) {
+		return false;
+	}
+	// PDF.js marks a potential line-end hyphen as ignorable for text extraction.
+	let previous = chars[index - 1];
+	let next = chars[index + 1];
+	return !(char.ignorable && char.lineBreakAfter && !char.paragraphBreakAfter
+		&& previous && !previous.wordBreakAfter && /\p{L}\p{M}*$/u.test(previous.c)
+		&& next && /^\p{L}/u.test(next.c) && char.flowClass === next.flowClass);
+}
+
 function getClosestWord(chars, rect) {
+	if (!chars.length) {
+		return null;
+	}
 	let closestWordStart;
 	let closestWordEnd;
 	let closestWordDistance = null;
 	let start = 0;
 	for (let i = 0; i < chars.length; i++) {
 		let char = chars[i];
-		if (char.wordBreakAfter) {
+		if (char.wordBreakAfter || i === chars.length - 1) {
 			let end = i;
 			let wordChars = chars.slice(start, end + 1);
 			let wordRect = [
@@ -330,6 +346,14 @@ function getClosestWord(chars, rect) {
 			}
 			start = end + 1;
 		}
+	}
+	// Hit-test each line fragment separately, then extend the selected offsets.
+	// A single bounding box across the line break would cover unrelated words.
+	while (closestWordStart > 0 && !endsSelectionWord(chars, closestWordStart - 1)) {
+		closestWordStart--;
+	}
+	while (closestWordEnd < chars.length - 1 && !endsSelectionWord(chars, closestWordEnd)) {
+		closestWordEnd++;
 	}
 	return {
 		anchorOffset: closestWordStart,
