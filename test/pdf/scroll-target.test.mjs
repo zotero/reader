@@ -58,3 +58,45 @@ test('overflowing axes center within the page and keep oversized targets at thei
 		}), { left, top });
 	}
 });
+
+function follow(y1, y2) {
+	return getScrollTarget({
+		rect: [100, y1, 300, y2],
+		scrollLeft: 0,
+		scrollTop: 1000,
+		clientWidth: 800,
+		clientHeight: 600,
+		block: 'center',
+		inline: 'nearest',
+		ifNeeded: true,
+		visibilityMargin: -60,
+	}).top;
+}
+
+test('following leaves a target that is fully in view', () => {
+	assert.equal(follow(1060, 1540), undefined);
+});
+
+test('following centers a target that is partly or fully out of view', () => {
+	assert.equal(follow(1400, 1700), 1250);
+	assert.equal(follow(900, 1100), 700);
+	assert.equal(follow(2000, 2100), 1750);
+});
+
+test('following aligns the start of a target taller than the window', () => {
+	assert.equal(follow(1300, 2000), 1240);
+	assert.equal(follow(1020, 2000), undefined);
+});
+
+test('following scrolls sideways to an off-screen target without moving vertically', () => {
+	assert.deepEqual(getScrollTarget({
+		rect: [900, 1200, 1000, 1230],
+		scrollLeft: 0,
+		scrollTop: 1000,
+		clientWidth: 800,
+		clientHeight: 600,
+		inline: 'nearest',
+		ifNeeded: true,
+		visibilityMargin: -60,
+	}), { left: 210, top: undefined });
+});

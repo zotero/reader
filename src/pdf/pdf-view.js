@@ -39,6 +39,7 @@ import {
 } from './lib/utilities';
 import {
 	debounceUntilScrollFinishes,
+	waitForProgrammaticScroll,
 	getAffectedAnnotations,
 	getCodeCombination,
 	getKeyCombination,
@@ -347,6 +348,15 @@ class PDFView {
 				window.PDFViewerApplication = this._iframeWindow.PDFViewerApplication;
 				window.if = this._iframeWindow;
 
+				// Resize observations are delivered after scroll events, so a scroll
+				// caused by a layout change still sees the old geometry
+				let resizeObserver = new this._iframeWindow.ResizeObserver(() => {
+					this._scrollGeometry = this._getScrollGeometry();
+				});
+				for (let id of ['viewerContainer', 'viewer']) {
+					resizeObserver.observe(this._iframeWindow.document.getElementById(id));
+				}
+
 				this._iframeWindow.document.getElementById('viewerContainer').addEventListener('scroll', (event) => {
 					if (this._destroyed) {
 						return;
@@ -357,7 +367,12 @@ class PDFView {
 						this._scrolling = false;
 					}, 100);
 
-					if (this._readAloudState?.active && !this._readAloudScrolling) {
+					// Zooming and resizing also scroll, but they aren't navigation
+					let geometry = this._getScrollGeometry();
+					let layoutChanged = geometry !== this._scrollGeometry;
+					this._scrollGeometry = geometry;
+
+					if (this._readAloudState?.active && !this._readAloudScrolling && !layoutChanged) {
 						this._onManualNavigation();
 					}
 
@@ -1282,6 +1297,11 @@ class PDFView {
 		drawAnnotationsOnCanvas(canvas, viewport, this._annotations, pageIndex, this._pdfPages);
 	}
 
+	_getScrollGeometry() {
+		let element = this._iframeWindow.document.getElementById('viewerContainer');
+		return [element.clientWidth, element.clientHeight, element.scrollWidth, element.scrollHeight].join();
+	}
+
 	navigateToPosition(position, options = {}) {
 		this._cancelPendingPageTurn();
 		let element = this._iframeWindow.document.getElementById('viewerContainer');
@@ -1374,6 +1394,8 @@ class PDFView {
 		if (typeof left === 'number') scrollOptions.left = left;
 		if (typeof top === 'number') scrollOptions.top = top;
 
+		this._positionScrollStarted = (typeof left === 'number' && Math.abs(left - scrollLeft) >= 1)
+			|| (typeof top === 'number' && Math.abs(top - scrollTop) >= 1);
 		element.scrollTo(scrollOptions);
 	}
 
@@ -1617,27 +1639,32 @@ class PDFView {
 			}
 			this._render();
 
-			// If the Read Aloud annotation popup isn't open and position is locked, navigate to the current segment
+			// If the Read Aloud annotation popup isn't open and position is locked,
+			// keep the text being read in view: the word if the voice provides
+			// word timing, otherwise the segment
 			if (!state.annotationPopup && this._readAloudPositionLocked) {
 				setTimeout(() => {
+					let wordPosition = state.activeWordSourcePosition;
+					this._positionScrollStarted = false;
+					this.navigateToPosition(
+						wordPosition?.pageIndex !== undefined ? wordPosition : activePosition,
+						{
+							ifNeeded: true,
+							visibilityMargin: -this._iframeWindow.innerHeight / 10,
+							block: 'center',
+							inline: 'nearest',
+							behavior: 'smooth'
+						}
+					);
+					// Without a scroll there is nothing of ours to ignore
+					if (!this._positionScrollStarted) {
+						return;
+					}
 					this._readAloudScrolling = true;
-					this.navigateToPosition(activePosition, {
-						ifNeeded: true,
-						visibilityMargin: -this._iframeWindow.innerHeight / 4,
-						block: 'center',
-						inline: 'nearest',
-						behavior: 'smooth'
-					});
-
 					let viewerContainer = this._iframeWindow.document.getElementById('viewerContainer');
-					if (viewerContainer) {
-						debounceUntilScrollFinishes(viewerContainer).then(() => {
-							this._readAloudScrolling = false;
-						});
-					}
-					else {
+					waitForProgrammaticScroll(viewerContainer).then(() => {
 						this._readAloudScrolling = false;
-					}
+					});
 				});
 			}
 		}

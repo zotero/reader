@@ -8,9 +8,9 @@ import {
 import { isSelector, Selector } from "./selector";
 import DOMView, { SpotlightKey } from "../dom-view";
 import { getBoundingPageRect } from "./range";
-import { isPageRectVisible } from "./rect";
+import { isPageRectFullyVisible, isPageRectVisible } from "./rect";
 import { closestElement } from "./nodes";
-import { debounceUntilScrollFinishes } from "../../../common/lib/utilities";
+import { waitForProgrammaticScroll } from "../../../common/lib/utilities";
 import { getBaseLanguage } from '../../../common/read-aloud/lang';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,6 +27,9 @@ export class ReadAloud<View extends DOMView<any, any>> {
 	 * and invalidated when segments change.
 	 */
 	private _blockSegmentCache = new Map<Element, ReadAloudSegment | null>();
+
+	/** The position last checked for being in view */
+	private _followedSelector = '';
 
 	private _lastCachedSegments: ReadAloudSegment[] | null = null;
 
@@ -50,6 +53,7 @@ export class ReadAloud<View extends DOMView<any, any>> {
 		}
 
 		if (!state.popupOpen) {
+			this._followedSelector = '';
 			this._view.setSpotlight(SpotlightKey.ReadAloudActiveSegment, null);
 			this._view.setSpotlight(SpotlightKey.ReadAloudActiveSentence, null);
 			return null;
@@ -72,20 +76,11 @@ export class ReadAloud<View extends DOMView<any, any>> {
 
 			// Navigate first so the section is mounted (important for EPUB),
 			// then set spotlights
-			if (segmentChanged && !state.annotationPopup && this.positionLocked) {
-				this.scrolling = true;
-
-				let startSelector = this._collapseToStart(segmentSelector);
-				this._view.navigateToSelector(startSelector || segmentSelector, {
-					ifNeeded: true,
-					visibilityMargin: -this._view.iframeWindow.innerHeight / 4,
-					block: 'center',
-					behavior: 'smooth'
-				});
-
-				debounceUntilScrollFinishes(this._view.iframeDocument).then(() => {
-					this.scrolling = false;
-				});
+			if (!state.annotationPopup && this.positionLocked) {
+				this._follow(state, segmentSelector);
+			}
+			else {
+				this._followedSelector = '';
 			}
 
 			// The primary highlight tracks the user's chosen granularity; it falls
@@ -115,6 +110,37 @@ export class ReadAloud<View extends DOMView<any, any>> {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Keep the text being read in view: the word if the voice provides word
+	 * timing, otherwise the segment
+	 */
+	private _follow(state: ReadAloudStateSnapshot, segmentSelector: Selector) {
+		let selector = this._positionToSelector(state.activeWordSourcePosition) || segmentSelector;
+		let key = JSON.stringify(selector);
+		if (key === this._followedSelector) return;
+		this._followedSelector = key;
+
+		let win = this._view.iframeWindow;
+		let range = this._view.toDisplayedRange(selector);
+		let rect = range && getBoundingPageRect(range);
+		// Text that can't fit in the window only needs to have its start in view
+		if (rect && (rect.width > win.innerWidth || rect.height > win.innerHeight)) {
+			selector = this._collapseToStart(selector) || selector;
+			range = this._view.toDisplayedRange(selector);
+			rect = range && getBoundingPageRect(range);
+		}
+		if (rect && isPageRectFullyVisible(rect, win)) return;
+
+		this.scrolling = true;
+		this._view.navigateToSelector(selector, {
+			block: 'center',
+			behavior: 'smooth'
+		});
+		waitForProgrammaticScroll(this._view.iframeDocument).then(() => {
+			this.scrolling = false;
+		});
 	}
 
 	setPositionLocked(locked: boolean) {

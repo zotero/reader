@@ -17,13 +17,23 @@ export function getScrollTarget({
 	let top;
 	let left;
 	let inlineNearest = inline === 'nearest';
-	let verticallyVisible = inlineNearest && ifNeeded && !(
-		y > scrollTop + clientHeight + visibilityMargin
-		|| rect[3] < scrollTop - visibilityMargin
-	);
+	// A negative margin insets the area the target has to stay within
+	let inset = Math.max(0, -visibilityMargin);
+	let followIfNeeded = inlineNearest && ifNeeded;
+	let fits = rect[3] - y <= clientHeight - 2 * inset;
+	let verticallyVisible = followIfNeeded && (fits
+		? y >= scrollTop + inset && rect[3] <= scrollTop + clientHeight - inset
+		// A target too tall for the area only needs to start at the top of it
+		: y >= scrollTop && y <= scrollTop + inset);
 
 	if (verticallyVisible) {
 		// Preserve the vertical position independently of horizontal visibility.
+	}
+	else if (followIfNeeded && !fits) {
+		top = y - inset;
+	}
+	else if (followIfNeeded) {
+		top = (y + rect[3] - clientHeight) / 2;
 	}
 	else if (block === 'start') {
 		top = y;
