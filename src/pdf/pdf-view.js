@@ -100,6 +100,11 @@ const WRAPPED_SCROLL_MODE = 2;
 // There's no way to detect whether a stylus is physically connected, so a pen
 // is treated as in use for this long after it was last seen (same as dom-view)
 const PEN_ACTIVE_TIMEOUT = 5 * 60 * 1000;
+// Share of how far two fingers travel that their distance may change before it counts as a pinch
+const PINCH_PAN_WOBBLE = 0.25;
+// How far the distance between two fingers has to change, beyond that, before they are pinching
+// and not just panning. Fingers landing on or leaving the screen change it by a few pixels.
+const PINCH_ENGAGE_DISTANCE = 16;
 
 class PDFView {
 	constructor(options) {
@@ -169,6 +174,11 @@ class PDFView {
 		this._scrolling = false;
 		this._dragging = false;
 		this._touchTransform = null;
+		this._pinchMidpoint = null;
+		this._pinchStep = null;
+		this._pinchDrift = 0;
+		this._pinchEngaged = false;
+		this._pinchAnchor = null;
 		this._penActive = options.penActive ?? false;
 		this._penActiveTimeout = null;
 		this._penExclusive = options.penExclusive ?? false;
@@ -426,6 +436,7 @@ class PDFView {
 		// mousedown event is necessary to get event.detail, but for touch pointerdown is necessary
 		this._iframeWindow.addEventListener('mousedown', this._handlePointerDown.bind(this), true);
 		this._iframeWindow.addEventListener('touchstart', this._handleTouchStart.bind(this), { capture: true, passive: true });
+		this._iframeWindow.addEventListener('touchmove', this._handlePinchPan.bind(this), { capture: true, passive: true });
 		// Touch events are passive by default
 		this._iframeWindow.addEventListener('touchmove', this._handleTouchMove.bind(this), { passive: false });
 		this._iframeWindow.addEventListener('touchend', this._handleTouchEnd.bind(this), { passive: false });
@@ -474,6 +485,7 @@ class PDFView {
 		if (this._destroyed) {
 			return;
 		}
+		this._patchPinchZoom();
 		this._iframeWindow.PDFViewerApplication.eventBus.on('documentinit', this._handleDocumentInit.bind(this));
 		this._iframeWindow.PDFViewerApplication.eventBus.on('pagerendered', this._handlePageRendered.bind(this));
 		this._iframeWindow.PDFViewerApplication.eventBus.on('textlayerrendered', this._handleTextLayerRendered.bind(this));
@@ -481,6 +493,56 @@ class PDFView {
 		this._searchController.initializePDF(
 			this._iframeWindow.PDFViewerApplication.pdfViewer.linkService
 		);
+	}
+
+	// The pinch gesture of PDF.js was made for pages that don't scroll and for precise pointers, so
+	// two things have to be corrected here
+	_patchPinchZoom() {
+		let app = this._iframeWindow.PDFViewerApplication;
+		let accumulateFactor = app._accumulateFactor;
+		let updateZoom = app.updateZoom;
+
+		// PDF.js rounds a pinch down to whole percents of the scale, which suits steps of a mouse
+		// wheel. The distance between two fingers is never perfectly still, so any tiny shrinking
+		// of it zoomed out by a whole step while tiny growing didn't zoom in, and fingers resting
+		// on the screen kept zooming out. Round to the nearest percent and carry the rest over.
+		app._accumulateFactor = (previousScale, factor, prop) => {
+			if (prop !== '_touchUnusedFactor') {
+				return accumulateFactor.call(app, previousScale, factor, prop);
+			}
+			// The change of the distance is the one worked out in _handlePinchPan, without the wobble
+			// of a pan, and nothing zooms before the fingers have clearly started to pinch
+			let step = this._pinchStep;
+			if (!step || !this._pinchEngaged || step.previousDistance <= 0) {
+				return 1;
+			}
+			factor = (step.previousDistance + step.change) / step.previousDistance;
+			let total = factor * app[prop];
+			let newFactor = Math.max(Math.round(previousScale * total * 100), 1) / (100 * previousScale);
+			app[prop] = total / newFactor;
+			return newFactor;
+		};
+
+		// PDF.js zooms a pinch around the position of the fingers on the screen instead of in the
+		// viewer, ignores the fingers moving, and works from a scroll position that lags behind
+		// quick zooms. Once it has zoomed, put the part of the page that was under the fingers
+		// under where they are now, which also pans the page. Doing it in the same call means the
+		// page is never drawn at the position PDF.js gave it.
+		app.updateZoom = (steps, scaleFactor, origin) => {
+			let result = updateZoom.call(app, steps, scaleFactor, origin);
+			if (this._pinchAnchor) {
+				this._applyPinchAnchor(this._pinchAnchor);
+			}
+			return result;
+		};
+	}
+
+	_applyPinchAnchor(anchor) {
+		let viewer = this._iframeWindow.PDFViewerApplication.pdfViewer;
+		let [top, left] = viewer.containerTopLeft;
+		let scale = viewer.currentScale;
+		viewer.container.scrollLeft = anchor.x * scale - (anchor.midpoint.x - left);
+		viewer.container.scrollTop = anchor.y * scale - (anchor.midpoint.y - top);
 	}
 
 	async _init2() {
@@ -3572,6 +3634,10 @@ class PDFView {
 	}
 
 	_handleTouchStart(event) {
+		// A finger was added, so the midpoint between the fingers jumps and a new gesture begins
+		this._pinchMidpoint = null;
+		this._pinchDrift = 0;
+		this._pinchEngaged = false;
 		// Keep PDF.js from treating a pen and palm as a two-finger pinch.
 		if (this._pointerDownTap?.pointerType === 'pen') {
 			event.stopPropagation();
@@ -3589,6 +3655,64 @@ class PDFView {
 			if (!this._destroyed && this._pointerDownTap === pointerDownTap) {
 				this._handlePointerCancel(event);
 			}
+		}, 0);
+	}
+
+	// PDF.js ignores the point between the fingers moving, so the page can't be panned while
+	// zooming. Remember which part of the page is under the fingers, then keep it there.
+	_handlePinchPan(event) {
+		this._pinchAnchor = null;
+		this._pinchStep = null;
+		if (event.touches.length !== 2) {
+			this._pinchMidpoint = null;
+			this._pinchDrift = 0;
+			this._pinchEngaged = false;
+			return;
+		}
+		let previous = this._pinchMidpoint;
+		let midpoint = {
+			x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
+			y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
+			distance: Math.hypot(
+				event.touches[0].clientX - event.touches[1].clientX,
+				event.touches[0].clientY - event.touches[1].clientY
+			)
+		};
+		this._pinchMidpoint = midpoint;
+		if (!previous) {
+			return;
+		}
+		// Fingers dragged across the screen never stay exactly the same distance apart, and that
+		// would zoom the page while it is only meant to be panned. Count a share of how far they
+		// traveled as the wobble of a pan, so that only a clearer change of the distance zooms.
+		let travel = Math.hypot(midpoint.x - previous.x, midpoint.y - previous.y);
+		let change = midpoint.distance - previous.distance;
+		change -= Math.sign(change) * Math.min(Math.abs(change), travel * PINCH_PAN_WOBBLE);
+		this._pinchStep = { previousDistance: previous.distance, change };
+		this._pinchDrift += change;
+		if (Math.abs(this._pinchDrift) > PINCH_ENGAGE_DISTANCE) {
+			this._pinchEngaged = true;
+		}
+		let viewer = this._iframeWindow.PDFViewerApplication.pdfViewer;
+		let [top, left] = viewer.containerTopLeft;
+		let anchor = {
+			x: (viewer.container.scrollLeft + previous.x - left) / viewer.currentScale,
+			y: (viewer.container.scrollTop + previous.y - top) / viewer.currentScale,
+			midpoint
+		};
+		this._pinchAnchor = anchor;
+		// Wait until PDF.js has handled this same event. It only zooms once the fingers have moved
+		// apart, so this is also what pans a two finger drag that doesn't zoom.
+		setTimeout(() => {
+			if (this._pinchAnchor === anchor) {
+				this._pinchAnchor = null;
+			}
+			// PDF.js prevents the default of the touch moves that belong to its own pinch gesture.
+			// Two touches of anything else (i.e. a pen and a palm) are left to their usual handling.
+			if (this._destroyed || !event.defaultPrevented || this._isPenInUse() || this._touchTransform) {
+				return;
+			}
+			this._applyPinchAnchor(anchor);
 		}, 0);
 	}
 
