@@ -457,6 +457,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 		this._iframeDocument.documentElement.classList.toggle('is-firefox', isFirefox);
 		this._iframeDocument.documentElement.classList.toggle('is-safari', isSafari);
+		this._iframeDocument.documentElement.classList.toggle('is-android', this._options.platform === 'android');
 		this._isZoomExcludedFromClientRects = isZoomExcludedFromClientRects(this._iframeDocument);
 		this._iframeDocument.documentElement.classList.toggle('zoom-excluded-from-client-rects', this._isZoomExcludedFromClientRects);
 		if (this._options.preview) {

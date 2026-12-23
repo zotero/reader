@@ -13,6 +13,12 @@
 &:not(.fixed-layout) > .sections {
 	margin-inline: 40px;
 
+	@media (max-width: 900px) {
+		:root.is-android[data-page-width="full"] & {
+			margin-inline: 12px;
+		}
+	}
+
 	> .section-container {
 		margin-inline: auto;
 		margin-block-end: 100px;
@@ -27,6 +33,13 @@
 
 		:root[data-page-width="full"] & {
 			max-inline-size: 100%;
+		}
+
+		// The max sizes above don't apply on screens narrower than the page, so there the setting changes the margins
+		@media (max-width: 900px) {
+			:root.is-android[data-page-width="narrow"] & {
+				max-inline-size: 80%;
+			}
 		}
 
 		// Try some different permutations of the 'contain' values that we want,
