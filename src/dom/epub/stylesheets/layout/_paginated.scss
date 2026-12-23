@@ -15,6 +15,12 @@
 
 	margin-block: var(--block-margin) !important;
 	margin-inline: 40px !important;
+
+	@media (max-width: 900px) {
+		:root.is-android[data-page-width="full"] & {
+			margin-inline: 12px !important;
+		}
+	}
 }
 
 .swipe-indicators {
@@ -89,6 +95,21 @@
 	:root[data-page-width="full"] &.spread-mode-none {
 		max-inline-size: calc(100vw - 80px);
 		column-width: calc(100vw - 80px);
+	}
+
+	// The max sizes above don't apply on screens narrower than the page, so there the setting changes the margins
+	@media (max-width: 900px) {
+		:root.is-android[data-page-width="narrow"] &.spread-mode-none {
+			max-inline-size: calc((100vw - 80px) * 0.8);
+			column-width: calc((100vw - 80px) * 0.8);
+		}
+
+		:root.is-android[data-page-width="full"] &.spread-mode-none {
+			max-width: calc(100vw - 24px);
+			max-inline-size: calc(100vw - 24px);
+			column-width: calc(100vw - 24px);
+			--media-max-width: calc(100vw - 24px);
+		}
 	}
 
 	> .section-container {
