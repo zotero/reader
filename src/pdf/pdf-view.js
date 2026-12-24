@@ -834,7 +834,7 @@ class PDFView {
 			if (this._preview) {
 				let page = new Page(this, originalPage);
 				this._pages.push(page);
-				this._render();
+				page.render();
 				return;
 			}
 
@@ -851,7 +851,7 @@ class PDFView {
 			let page = new Page(this, originalPage);
 
 			this._pages.push(page);
-			this._render();
+			page.render();
 		}
 
 		if (this._preview) {
@@ -860,7 +860,9 @@ class PDFView {
 		this._documentData.registerPage(pageIndex, originalPage.pdfPage);
 		let pageData = await this._ensureBasicPageData(pageIndex, originalPage.pdfPage);
 		if (pageData && !this._destroyed) {
-			this._render();
+			// Range handles on the preceding page can depend on the newly
+			// available characters when a selection spans a page break.
+			this._render(this._selectedAnnotationIDs.length ? [pageIndex - 1, pageIndex] : [pageIndex]);
 		}
 	}
 
