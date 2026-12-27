@@ -126,12 +126,17 @@ export class EPUBFindProcessor implements FindProcessor {
 	async setPosition(index: number) {
 		let result: FindResult | null = null;
 		let currentIndex = 0;
-		for (let processorPromise of this._processorPromises) {
-			let processor = await processorPromise;
+		// Count the same results as updateFindState(), so that the index matches the reported snippets. Sections
+		// are searched starting from the visible one, so earlier sections may not have a processor yet.
+		for (let processor of this._processors) {
+			if (!processor) {
+				continue;
+			}
 			let found = false;
 			for (let [i, currentResult] of processor.getResults().entries()) {
 				if (currentIndex == index) {
 					processor.position = i;
+					this._selectedProcessor = processor;
 					result = currentResult;
 					found = true;
 				}
@@ -140,6 +145,9 @@ export class EPUBFindProcessor implements FindProcessor {
 			if (!found) {
 				processor.position = null;
 			}
+		}
+		if (result) {
+			this.updateFindState();
 		}
 		return result;
 	}
