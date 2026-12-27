@@ -20,6 +20,9 @@ export const DARKEN_INK_AND_TEXT_COLOR = 5; // percent
 //export let SELECTION_COLOR = navigator.platform.includes('Mac') ? '#71ADFD' : 'Highlight';
 // TEMP: Use Mac color everywhere, since Highlight is too dark on Windows without opacity
 export let SELECTION_COLOR = '#71ADFD';
+export const READ_ALOUD_MIN_SPEED = 0.5;
+export const READ_ALOUD_MAX_SPEED = 3;
+export const READ_ALOUD_SPEED_STEP = 0.1;
 export const READ_ALOUD_BASE_COLOR = '#4072e5';
 export const READ_ALOUD_ACTIVE_SEGMENT_COLOR = READ_ALOUD_BASE_COLOR + '73';
 export const READ_ALOUD_ACTIVE_SENTENCE_COLOR = READ_ALOUD_BASE_COLOR + '4d';

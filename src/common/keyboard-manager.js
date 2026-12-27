@@ -7,7 +7,12 @@ import {
 	getCodeCombination,
 	setCaretToEnd
 } from './lib/utilities';
-import { ANNOTATION_COLORS } from './defines';
+import {
+	ANNOTATION_COLORS,
+	READ_ALOUD_MIN_SPEED,
+	READ_ALOUD_MAX_SPEED,
+	READ_ALOUD_SPEED_STEP
+} from './defines';
 
 export class KeyboardManager {
 	constructor(options) {
@@ -51,6 +56,26 @@ export class KeyboardManager {
 
 		let sidebarAnnotationFocused = document.activeElement.classList.contains('annotation');
 		let readAloudActive = this._reader._readAloudManager.active;
+
+		if (readAloudActive && !this._reader._state.contextMenu
+			&& !event.defaultPrevented && !event.isComposing
+			&& !event.ctrlKey && !event.metaKey && !event.altKey
+			&& (!event.shiftKey || event.key === '+')
+			&& ['-', '=', '+'].includes(event.key)
+			&& !event.target.closest('input, textarea, select, [role="textbox"]')
+			&& !event.target.isContentEditable) {
+			event.preventDefault();
+			event.stopPropagation();
+			let manager = this._reader._readAloudManager;
+			let step = READ_ALOUD_SPEED_STEP;
+			let direction = event.key === '-' ? -1 : 1;
+			let speed = Number((manager.speed + direction * step).toFixed(1));
+			speed = Math.min(READ_ALOUD_MAX_SPEED, Math.max(READ_ALOUD_MIN_SPEED, speed));
+			if (speed !== manager.speed) {
+				manager.setSpeed(speed, true);
+			}
+			return;
+		}
 
 		if (this._reader._state.readAloudState.annotationPopup) {
 			if (['Escape', 'Enter'].includes(key)) {
