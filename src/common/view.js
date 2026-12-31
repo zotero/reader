@@ -293,16 +293,21 @@ class View {
 		};
 	}
 
-	_createSDTView(sdt) {
+	_createSDTView(sdt, { defaultScale } = {}) {
 		let baseView = this._view;
 		let options = this._getSDTViewOptions(sdt, () => this._sdtView === view);
 		let view = new SDTView({
 			...options,
 			viewState: this._appearance ? { appearance: this._appearance } : {},
+			defaultScale,
 			location: baseView.getSDTLocation?.(sdt.structure) ?? null,
 			// The base view keeps providing the view state, since it's scroll-synced
 			// and can be restored without Reading Mode
-			onChangeViewState: nop,
+			onChangeViewState: debounce((state) => {
+				if (this._sdtView === view) {
+					this._options.onChangeReadingModeViewState?.(state);
+				}
+			}, DEBOUNCE_STATE_CHANGE),
 			onChangeViewStats: (stats) => {
 				if (this._sdtView !== view) {
 					return;
@@ -342,6 +347,7 @@ class View {
 			viewState: this._appearance
 				? { ...this._options.viewState, appearance: this._appearance }
 				: this._options.viewState || {},
+			defaultScale: this._options.defaultScale,
 			location: this._options.location || null,
 			onChangeViewState: debounce(this._options.onChangeViewState, DEBOUNCE_STATE_CHANGE),
 			onChangeViewStats: (stats) => {
@@ -494,9 +500,11 @@ class View {
 	 * created and are displayed while Reading Mode is enabled; other tools fall
 	 * back to the pointer tool.
 	 * @param {boolean} enabled
+	 * @param {Object} [options]
+	 * @param {number} [options.defaultScale]
 	 * @returns {Promise<boolean>} Whether Reading Mode is enabled afterwards
 	 */
-	setReadingModeEnabled(enabled) {
+	setReadingModeEnabled(enabled, options) {
 		this._ensureType('pdf', 'snapshot');
 		// Serialize transitions so rapid toggles don't create two overlay views
 		let apply = async () => {
@@ -510,7 +518,7 @@ class View {
 					baseIframe.style.visibility = 'hidden';
 					baseIframe.style.position = 'absolute';
 				}
-				this._sdtView = this._createSDTView(sdt);
+				this._sdtView = this._createSDTView(sdt, options);
 				let initialized = await this._sdtView.initializedPromise;
 				if (initialized === false) {
 					this._destroySDTView();
@@ -687,7 +695,7 @@ class View {
 	}
 
 	setDefaultScale(scale) {
-		this._view?.setDefaultScale?.(scale);
+		this._activeView?.setDefaultScale?.(scale);
 	}
 
 	navigate(location) {

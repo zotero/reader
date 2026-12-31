@@ -79,6 +79,9 @@ window.createView = (options) => {
 		onChangeViewState: (state) => {
 			postMessage('onChangeViewState', { state });
 		},
+		onChangeReadingModeViewState: (state) => {
+			postMessage('onChangeReadingModeViewState', { state });
+		},
 		onChangeViewStats: (stats) => {
 			postMessage('onChangeViewStats', { stats });
 		},
@@ -172,7 +175,7 @@ window.sdtAnchorToPosition = async (options) => {
 window.setReadingModeEnabled = async (options) => {
 	log("Set Reading Mode enabled: " + options.enabled);
 	try {
-		await window._view.setReadingModeEnabled(options.enabled);
+		await window._view.setReadingModeEnabled(options.enabled, { defaultScale: options.defaultScale });
 	}
 	catch (error) {
 		log("Reading Mode unavailable: " + error);
