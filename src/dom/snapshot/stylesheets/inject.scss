@@ -1,5 +1,6 @@
 body > :not(#annotation-overlay) {
 	zoom: var(--scale, 1);
+	-webkit-text-size-adjust: none;
 }
 
 ::selection {

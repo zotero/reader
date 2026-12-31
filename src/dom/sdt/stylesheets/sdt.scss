@@ -4,6 +4,7 @@
 	}
 	text-align: justify;
 	text-rendering: optimizeLegibility;
+	-webkit-text-size-adjust: none;
 
 	// Justified text leaves big gaps between words on phone-size screens
 	@media (max-width: 600px) {
