@@ -51,6 +51,7 @@ import {
 	placeA11yVirtualCursor,
 	throttle
 } from '../common/lib/utilities';
+import { isHoverPreviewKeyPress, shouldShowHoverPreview } from '../common/lib/hover-preview';
 import { debounce } from '../common/lib/debounce';
 import { AutoScroll } from './lib/auto-scroll';
 import { PDFThumbnails } from './pdf-thumbnails';
@@ -196,6 +197,9 @@ class PDFView {
 		});
 
 		this._overlayPopupDelayer = new PopupDelayer({ open: !!this._overlayPopup });
+		this._hoverPreviewMode = options.hoverPreviewMode;
+		// The overlay under the pointer that has a preview, whether or not it's showing
+		this._hoveredPreviewOverlay = null;
 
 		this._selectionRanges = [];
 		this._highlightedPosition = null;
@@ -365,6 +369,7 @@ class PDFView {
 					let x = event.target.scrollLeft;
 					let y = event.target.scrollTop;
 
+					this._hoveredPreviewOverlay = null;
 					if (this._overlayPopup) {
 						this._overlayPopupDelayer.close(() => {
 						});
@@ -733,6 +738,9 @@ class PDFView {
 		}
 		if (shouldClear(this._hover)) {
 			this._hover = null;
+		}
+		if (shouldClear(this._hoveredPreviewOverlay)) {
+			this._hoveredPreviewOverlay = null;
 		}
 		if (shouldClear(this._selectedOverlay)) {
 			this._selectedOverlay = null;
@@ -1556,6 +1564,10 @@ class PDFView {
 		this._selectionPopup = popup;
 	}
 
+	setHoverPreviewMode(mode) {
+		this._hoverPreviewMode = mode;
+	}
+
 	setOverlayPopup(popup) {
 		this._overlayPopup = popup;
 		this._overlayPopupDelayer.setOpen(!!popup);
@@ -1829,6 +1841,17 @@ class PDFView {
 			let rect = this.getClientRectForPopup(annotation.position, node.scrollLeft, node.scrollTop);
 			this._onSetAnnotationPopup({ rect, annotation });
 		}
+	}
+
+	_openHoverPreview(overlay) {
+		if (this._selectedOverlay === overlay) {
+			return;
+		}
+		let overlayRevision = this._overlayRevision;
+		this._overlayPopupDelayer.open(
+			overlay,
+			() => this._openOverlayPopup(overlay, overlayRevision)
+		);
 	}
 
 	async _openOverlayPopup(overlay, revision = this._overlayRevision) {
@@ -3653,6 +3676,7 @@ class PDFView {
 		// Set action cursor on hover
 		if (!this.pointerDownPosition) {
 			this._hover = null;
+			this._hoveredPreviewOverlay = null;
 			let position = this.pointerEventToPosition(event);
 			if (position) {
 				let { action, selectAnnotations } = this.getActionAtPosition(position, event);
@@ -3691,13 +3715,13 @@ class PDFView {
 				}
 
 				if (overlayWithPopup) {
-					if (this._selectedOverlay !== overlay) {
-						let overlayRevision = this._overlayRevision;
-						this._overlayPopupDelayer.open(
-							overlay,
-							() => this._openOverlayPopup(overlay, overlayRevision)
-						);
-					}
+					this._hoveredPreviewOverlay = overlay;
+				}
+				// Once a preview is showing, the key doesn't have to stay held
+				if (overlayWithPopup
+						&& (this._selectedOverlay === overlay
+							|| shouldShowHoverPreview(this._hoverPreviewMode, event))) {
+					this._openHoverPreview(overlay);
 				}
 				else /*if (this._selectedOverlay)*/ {
 					this._overlayPopupDelayer.close(() => {
@@ -3715,6 +3739,7 @@ class PDFView {
 		}
 
 		this._selectedOverlay = null;
+		this._hoveredPreviewOverlay = null;
 		this._onSetOverlayPopup(null);
 
 		let action = this.action;
@@ -4514,6 +4539,11 @@ class PDFView {
 		if (event.target.classList.contains('textAnnotation')) {
 			return;
 		}
+		if (this._hoveredPreviewOverlay
+				&& !this.pointerDownPosition
+				&& isHoverPreviewKeyPress(this._hoverPreviewMode, event)) {
+			this._openHoverPreview(this._hoveredPreviewOverlay);
+		}
 		// Set text layer selection again, because previous press of Option-Escape
 		// clear the selection and focuses body (that happens in every text in inside
 		// Zotero client, but not on actual Firefox)
@@ -5253,6 +5283,7 @@ class PDFView {
 	}
 
 	_handlePointerLeave() {
+		this._hoveredPreviewOverlay = null;
 		this._readAloudJumpButton.hide();
 		this._readAloudJumpButtonParagraph = null;
 	}

@@ -49,6 +49,7 @@ import LRUCacheMap from "../../common/lib/lru-cache-map";
 import { mode } from "../common/lib/collection";
 import { debounce } from '../../common/lib/debounce';
 import { placeA11yVirtualCursor } from '../../common/lib/utilities';
+import { isHoverPreviewKeyPress, shouldShowHoverPreview } from '../../common/lib/hover-preview';
 import { normalizeMetadataLanguage } from '../../common/read-aloud/lang';
 
 class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
@@ -81,6 +82,9 @@ class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
 	private readonly _hrefTargetCache = new Map<string, HTMLElement>();
 
 	private _lastNavigationTime = 0;
+
+	// The footnote link under the pointer, whether or not its preview is showing
+	private _hoveredFootnote: { link: HTMLAnchorElement, element: Element } | null = null;
 
 	constructor(options: DOMViewOptions<EPUBViewState, EPUBViewData>) {
 		super(options);
@@ -908,12 +912,13 @@ class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
 		return target;
 	}
 
-	protected override _handlePointerOverInternalLink(link: HTMLAnchorElement) {
+	protected override _handlePointerOverInternalLink(link: HTMLAnchorElement, event: PointerEvent) {
 		let element = this._getFootnoteTargetElement(link);
-		if (element) {
-			this._overlayPopupDelayer.open(link, () => {
-				this._openFootnoteOverlayPopup(link, element!);
-			});
+		this._hoveredFootnote = element ? { link, element } : null;
+		// Once a preview is showing, the key doesn't have to stay held
+		let isShowing = this._overlayPopup?.type === 'footnote' && this._overlayPopup.ref === link;
+		if (element && (isShowing || shouldShowHoverPreview(this._hoverPreviewMode, event))) {
+			this._openHoverPreview(link, element);
 		}
 		else {
 			this._overlayPopupDelayer.close(() => {
@@ -922,7 +927,19 @@ class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
 		}
 	}
 
+	private _openHoverPreview(link: HTMLAnchorElement, element: Element) {
+		this._overlayPopupDelayer.open(link, () => {
+			this._openFootnoteOverlayPopup(link, element);
+		});
+	}
+
+	protected override _handlePointerLeave(event: PointerEvent) {
+		super._handlePointerLeave(event);
+		this._hoveredFootnote = null;
+	}
+
 	protected override _handlePointerLeftInternalLink() {
+		this._hoveredFootnote = null;
 		this._overlayPopupDelayer.close(() => {
 			this._options.onSetOverlayPopup();
 		});
@@ -964,6 +981,10 @@ class EPUBView extends DOMView<EPUBViewState, EPUBViewData> {
 
 	protected override _handleKeyDown(event: KeyboardEvent) {
 		let { key } = event;
+
+		if (this._hoveredFootnote && isHoverPreviewKeyPress(this._hoverPreviewMode, event)) {
+			this._openHoverPreview(this._hoveredFootnote.link, this._hoveredFootnote.element);
+		}
 
 		super._handleKeyDown(event);
 		if (event.defaultPrevented) {
