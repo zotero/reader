@@ -245,6 +245,7 @@ class Reader {
 			fontSize: options.fontSize || 1,
 			fontFamily: options.fontFamily,
 			hyphenate: options.hyphenate,
+			hoverPreviewMode: options.hoverPreviewMode || 'always',
 			showAnnotations: options.showAnnotations !== undefined ? options.showAnnotations : true, // show/hide annotations in views
 			customThemes: options.customThemes || [],
 			lightTheme,
@@ -751,6 +752,12 @@ class Reader {
 		if (this._state.hyphenate !== previousState.hyphenate) {
 			for (let view of this._views) {
 				view.setHyphenate?.(this._state.hyphenate);
+			}
+		}
+
+		if (this._state.hoverPreviewMode !== previousState.hoverPreviewMode) {
+			for (let view of this._views) {
+				view.setHoverPreviewMode?.(this._state.hoverPreviewMode);
 			}
 		}
 
@@ -2158,6 +2165,7 @@ class Reader {
 			lightTheme: this._state.lightTheme,
 			darkTheme: this._state.darkTheme,
 			colorScheme: this._state.colorScheme,
+			hoverPreviewMode: this._state.hoverPreviewMode,
 			readAloudState: this._composeReadAloudStateSnapshot(),
 			findState: this._state[primary ? 'primaryViewFindState' : 'secondaryViewFindState'],
 			viewState: this._state[primary ? 'primaryViewState' : 'secondaryViewState'],
@@ -2660,6 +2668,10 @@ class Reader {
 
 	setHyphenate(hyphenate) {
 		this._updateState({ hyphenate });
+	}
+
+	setHoverPreviewMode(hoverPreviewMode) {
+		this._updateState({ hoverPreviewMode });
 	}
 
 	setSidebarView(view) {

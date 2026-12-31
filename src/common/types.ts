@@ -179,6 +179,8 @@ type ImagePopupParams = {
 	rect: ArrayRect;
 }
 
+export type HoverPreviewMode = 'always' | 'modifier' | 'never';
+
 export type OverlayPopupParams = FootnotePopupParams | LinkPopupParams | ImagePopupParams;
 
 export type ArrayRect = [left: number, top: number, right: number, bottom: number];

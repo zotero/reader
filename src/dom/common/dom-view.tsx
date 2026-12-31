@@ -12,6 +12,7 @@ import {
 	NavLocation,
 	NewAnnotation,
 	OutlineItem,
+	HoverPreviewMode,
 	OverlayPopupParams,
 	Platform,
 	Position,
@@ -144,6 +145,8 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	protected _overlayPopupDelayer: PopupDelayer;
 
+	protected _hoverPreviewMode?: HoverPreviewMode;
+
 	protected readonly _history: History;
 
 	protected _suspendHistorySaving = false;
@@ -258,6 +261,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		this._penActive = options.penActive ?? false;
 		this._penExclusive = options.penExclusive ?? false;
 		this._overlayPopupDelayer = new PopupDelayer({ open: !!this._overlayPopup });
+		this._hoverPreviewMode = options.hoverPreviewMode;
 		this._history = new History({
 			onUpdate: () => this._updateViewStats(),
 			onNavigate: location => this.navigate(location, { skipHistory: true, behavior: 'auto' }),
@@ -1127,7 +1131,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 				link.title = link.href;
 			}
 			else {
-				this._handlePointerOverInternalLink(link);
+				this._handlePointerOverInternalLink(link, event);
 			}
 		}
 
@@ -1151,7 +1155,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		this._hideReadAloudJumpButton();
 	}
 
-	protected _handlePointerOverInternalLink(link: HTMLAnchorElement) {
+	protected _handlePointerOverInternalLink(link: HTMLAnchorElement, event: PointerEvent) {
 		// Do nothing by default
 	}
 
@@ -2607,6 +2611,10 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		this._overlayPopupDelayer.setOpen(!!popup);
 	}
 
+	setHoverPreviewMode(mode: HoverPreviewMode) {
+		this._hoverPreviewMode = mode;
+	}
+
 	setOutline(outline: OutlineItem[]) {
 		this._outline = outline;
 	}
@@ -2822,6 +2830,7 @@ export type DOMViewOptions<State extends DOMViewState, Data> = {
 	defaultScale?: number;
 	fontFamily?: string;
 	hyphenate?: boolean;
+	hoverPreviewMode?: HoverPreviewMode;
 	penActive?: boolean;
 	penExclusive?: boolean;
 	readAloudState: ReadAloudStateSnapshot;
